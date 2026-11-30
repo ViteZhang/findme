@@ -75,7 +75,19 @@ export function EnergyRecordsView({
   };
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const todayLogged = logByDate.has(todayIso);
+  const todayLog = logByDate.get(todayIso) || null;
+  const todayLogged = Boolean(todayLog);
+  const todayMissingDetails =
+    todayLogged && !todayLog?.charge_event && !todayLog?.drain_event;
+  const [editingToday, setEditingToday] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(totalDays < 3);
+
+  const openEditToday = () => {
+    setQuickScore(todayLog ? Number(todayLog.score) : 7);
+    setChargeText(todayLog?.charge_event || '');
+    setDrainText(todayLog?.drain_event || '');
+    setEditingToday(true);
+  };
 
   return (
     <>
@@ -91,17 +103,208 @@ export function EnergyRecordsView({
         </div>
       </header>
 
-      <div className="home-wrap" style={{ maxWidth: 960, gap: 32 }}>
+      <div className="home-wrap" style={{ maxWidth: 960, gap: 28 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 28, lineHeight: '36px', fontWeight: 500 }}>
             {remaining > 0
               ? `已经记录 ${totalDays} 天，再记 ${remaining} 天就能看到第一份能量周报`
               : `已经累计记录 ${totalDays} 天能量轨迹`}
           </h1>
-          <p className="c2" style={{ margin: '8px 0 0', fontSize: 14 }}>
-            打卡用来捕捉日常精力起伏，在画像第 5 节会标注为「打卡 · 不计入」，不会干扰真实故事证据权重
+          <p className="c2" style={{ margin: '8px 0 0', fontSize: 14, lineHeight: '22px' }}>
+            每天花 30 秒记录精力起伏，帮你发现日常里哪些事在悄悄「充电」、哪些事在悄悄「消耗」。
+            <button
+              type="button"
+              className="btn-t"
+              style={{ marginLeft: 8, fontSize: 13, height: 'auto', padding: 0, display: 'inline' }}
+              onClick={() => setGuideOpen((v) => !v)}
+            >
+              {guideOpen ? '收起使用说明' : '查看使用说明'}
+            </button>
           </p>
         </div>
+
+        {/* 能量打卡使用说明卡（前 3 天默认展开，随时可折叠/展开） */}
+        {guideOpen && (
+          <div
+            className="card"
+            style={{
+              background: 'var(--page-accent-50)',
+              borderColor: 'var(--page-line-2)',
+              padding: '18px 20px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="mono" style={{ color: 'var(--page-accent)' }}>
+                这个页面怎么用
+              </span>
+              <button
+                type="button"
+                className="btn btn-t btn-sm"
+                style={{ height: 24, fontSize: 12, padding: '0 6px' }}
+                onClick={() => setGuideOpen(false)}
+              >
+                收起
+              </button>
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: 16,
+                marginTop: 12,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>1. 每天 30 秒记三件事</div>
+                <div className="c2" style={{ fontSize: 13, lineHeight: '20px' }}>
+                  给今天整体精力打 1–10 分，再随手写一句最让你「充电」和最让你「消耗」的事。
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>2. 两种记录方式任选</div>
+                <div className="c2" style={{ fontSize: 13, lineHeight: '20px' }}>
+                  可以直接在下方快捷填完保存，也可以点右上角「对话式打卡」，由教练一问一答帮你记。
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>3. 满 14 天看日常规律</div>
+                <div className="c2" style={{ fontSize: 13, lineHeight: '20px' }}>
+                  累计 14 天会整理出你的高频充电/消耗规律，在画像第 5 节作为对照参考（不干扰故事证据权重）。
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 今日快捷记录 / 补全卡（未打卡时直接填；已打分但未填充电/消耗时引导补全；完整记录后支持修改） */}
+        {(!todayLogged || todayMissingDetails || editingToday) ? (
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <span className="mono">
+                {!todayLogged
+                  ? `今天（${todayIso}）还没打卡`
+                  : editingToday
+                    ? `修改今天（${todayIso}）的能量记录`
+                    : `今天（${todayIso}）已记精力 ${todayLog.score} 分 · 还可以补一句细节`}
+              </span>
+              {editingToday && (
+                <button
+                  type="button"
+                  className="btn btn-t btn-sm"
+                  onClick={() => setEditingToday(false)}
+                >
+                  取消
+                </button>
+              )}
+            </div>
+            <h3 style={{ margin: '6px 0 12px', fontSize: 18, fontWeight: 500 }}>
+              {!todayLogged
+                ? '今天整体精力打几分？'
+                : '今天什么事最让你充电，什么事最消耗？'}
+            </h3>
+            <div className="seg10">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
+                const activeScore = quickScore ?? (todayLog ? Number(todayLog.score) : null);
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    className={activeScore === n ? 'on' : ''}
+                    onClick={() => setQuickScore(n)}
+                  >
+                    {n}
+                  </button>
+                );
+              })}
+            </div>
+
+            {(quickScore !== null || todayLogged) && (
+              <div
+                style={{
+                  marginTop: 14,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: 12,
+                }}
+              >
+                <input
+                  type="text"
+                  value={chargeText}
+                  onChange={(e) => setChargeText(e.target.value)}
+                  placeholder="今天最让你充电的一件事（如：专注画完一套原型）"
+                  style={{
+                    height: 38,
+                    border: '1px solid var(--page-line-2)',
+                    borderRadius: 8,
+                    padding: '0 12px',
+                    fontSize: 13,
+                  }}
+                />
+                <input
+                  type="text"
+                  value={drainText}
+                  onChange={(e) => setDrainText(e.target.value)}
+                  placeholder="今天最让你消耗的一件事（如：连续开无效会议）"
+                  style={{
+                    height: 38,
+                    border: '1px solid var(--page-line-2)',
+                    borderRadius: 8,
+                    padding: '0 12px',
+                    fontSize: 13,
+                  }}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-p btn-sm"
+                    disabled={saving}
+                    onClick={async () => {
+                      const scoreToSave = quickScore ?? (todayLog ? Number(todayLog.score) : 7);
+                      setSaving(true);
+                      try {
+                        await onQuickSaveEnergy({
+                          score: scoreToSave,
+                          chargeEvent: chargeText.trim() || undefined,
+                          drainEvent: drainText.trim() || undefined,
+                        });
+                        setQuickScore(null);
+                        setChargeText('');
+                        setDrainText('');
+                        setEditingToday(false);
+                      } finally {
+                        setSaving(false);
+                      }
+                    }}
+                  >
+                    {saving ? '保存中…' : todayLogged ? '更新今日记录' : '记下今天'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div
+            className="card"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 16,
+              flexWrap: 'wrap',
+              padding: '16px 20px',
+            }}
+          >
+            <div>
+              <span className="mono">今天（{todayIso}）已完成打卡 · {todayLog.score} / 10 分</span>
+              <div className="c2" style={{ fontSize: 13, marginTop: 4 }}>
+                充电：{todayLog.charge_event || '—'} · 消耗：{todayLog.drain_event || '—'}
+              </div>
+            </div>
+            <button type="button" className="btn btn-s btn-sm" onClick={openEditToday}>
+              修改今日记录
+            </button>
+          </div>
+        )}
 
         {/* 14 天四档墨水蓝浅色日历格 */}
         <div className="card">
@@ -145,83 +348,6 @@ export function EnergyRecordsView({
             })}
           </div>
         </div>
-
-        {/* 今日快捷记录卡 */}
-        {!todayLogged && (
-          <div className="card">
-            <span className="mono">今天（{todayIso}）还没记</span>
-            <h3 style={{ margin: '6px 0 12px', fontSize: 18, fontWeight: 500 }}>
-              今天整体精力怎么样？
-            </h3>
-            <div className="seg10">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={quickScore === n ? 'on' : ''}
-                  onClick={() => setQuickScore(n)}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-
-            {quickScore !== null && (
-              <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-                <input
-                  type="text"
-                  value={chargeText}
-                  onChange={(e) => setChargeText(e.target.value)}
-                  placeholder="今天让你觉得充电的事（选填）"
-                  style={{
-                    height: 38,
-                    border: '1px solid var(--page-line-2)',
-                    borderRadius: 8,
-                    padding: '0 12px',
-                    fontSize: 13,
-                  }}
-                />
-                <input
-                  type="text"
-                  value={drainText}
-                  onChange={(e) => setDrainText(e.target.value)}
-                  placeholder="今天让你觉得消耗的事（选填）"
-                  style={{
-                    height: 38,
-                    border: '1px solid var(--page-line-2)',
-                    borderRadius: 8,
-                    padding: '0 12px',
-                    fontSize: 13,
-                  }}
-                />
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    className="btn btn-p btn-sm"
-                    disabled={saving}
-                    onClick={async () => {
-                      setSaving(true);
-                      try {
-                        await onQuickSaveEnergy({
-                          score: quickScore,
-                          chargeEvent: chargeText.trim() || undefined,
-                          drainEvent: drainText.trim() || undefined,
-                        });
-                        setQuickScore(null);
-                        setChargeText('');
-                        setDrainText('');
-                      } finally {
-                        setSaving(false);
-                      }
-                    }}
-                  >
-                    {saving ? '保存中…' : '记下今天'}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
 
         {/* 历史打卡表格 */}
         {logs.length > 0 && (
