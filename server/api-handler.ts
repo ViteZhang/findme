@@ -5,8 +5,12 @@ import {
   disposeAssessmentRawFileTool,
   parseAndCreateAssessmentTool,
   respondAssessmentComparisonTool,
+  saveBuiltinAssessmentDraftTool,
+  startOrResumeBuiltinAssessmentTool,
   startOrUpdateValuesTool,
+  submitBuiltinAssessmentTool,
 } from './assessment-values.ts';
+import { getScaleClientPayload, listBuiltinScaleSummaries } from './scales/registry.ts';
 import {
   finishConversationSession,
   processUserTurn,
@@ -192,6 +196,7 @@ export async function handleAppApi(req: IncomingMessage, res: ServerResponse): P
         activeMessages,
         hotlines: REGIONAL_HOTLINES,
         valuesPool: VALUES_POOL_30,
+        builtinScales: listBuiltinScaleSummaries(),
       });
     }
 
@@ -601,6 +606,41 @@ export async function handleAppApi(req: IncomingMessage, res: ServerResponse): P
         });
         const state = await getFullWorkspaceState(db, identity.userId);
         return sendJson(res, 200, { assessment, state });
+      }
+
+      case 'assessment_builtin_start': {
+        const result = await startOrResumeBuiltinAssessmentTool(db, identity.userId, {
+          scaleId: String(body.scaleId || 'big5_ipip50'),
+          forceNew: Boolean(body.forceNew),
+        });
+        const state = await getFullWorkspaceState(db, identity.userId);
+        return sendJson(res, 200, { ...result, state });
+      }
+
+      case 'assessment_builtin_save_draft': {
+        const result = await saveBuiltinAssessmentDraftTool(db, identity.userId, {
+          assessmentId: String(body.assessmentId || ''),
+          answers: body.answers || {},
+          currentPage: Number(body.currentPage || 0),
+        });
+        const state = await getFullWorkspaceState(db, identity.userId);
+        return sendJson(res, 200, { ...result, state });
+      }
+
+      case 'assessment_builtin_submit': {
+        const result = await submitBuiltinAssessmentTool(db, identity.userId, {
+          assessmentId: String(body.assessmentId || ''),
+          answers: body.answers || {},
+          ignoreQualityWarning: Boolean(body.ignoreQualityWarning),
+        });
+        const state = await getFullWorkspaceState(db, identity.userId);
+        return sendJson(res, 200, { ...result, state });
+      }
+
+      case 'assessment_get_scale': {
+        const scale = getScaleClientPayload(String(body.scaleId || 'big5_ipip50'));
+        if (!scale) return sendJson(res, 404, { error: '未找到对应量表' });
+        return sendJson(res, 200, { scale });
       }
 
       case 'assessment_respond': {

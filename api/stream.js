@@ -129,6 +129,135 @@ async function generateStructuredJson(params) {
   throw lastErr instanceof Error ? lastErr : new Error("\u6A21\u578B\u670D\u52A1\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
 }
 
+// server/scales/big5-ipip50.ts
+var BIG5_IPIP50_SCALE = {
+  id: "big5_ipip50",
+  instrument: "\u5927\u4E94\u4EBA\u683C",
+  title: "\u5927\u4E94\u4EBA\u683C\uFF08\u6807\u51C6\u5E73\u8861\u7248\uFF09",
+  subtitle: "50 \u9053\u65E5\u5E38\u72B6\u6001\u9898 \xB7 10 \u9875\uFF08\u6BCF\u9875 5 \u9898\uFF09\xB7 \u7EA6 5\u20137 \u5206\u949F",
+  introCoachMessage: "\u4E00\u5171 50 \u9053\u65E5\u5E38\u72B6\u6001\u9898\uFF0C\u5206\u6210 10 \u9875\u3001\u6BCF\u9875 5 \u9898\uFF0C\u5927\u6982 5\u20137 \u5206\u949F\uFF0C\u4E2D\u9014\u79BB\u5F00\u4F1A\u81EA\u52A8\u4FDD\u5B58\u3002\u6CA1\u6709\u597D\u574F\u5BF9\u9519\uFF0C\u6309\u4F60\u5E73\u65F6\u6700\u771F\u5B9E\u7684\u72B6\u6001\u9009\u5C31\u884C\uFF1B\u6D4B\u5B8C\u6211\u4EEC\u4E0D\u8D34\u6807\u7B7E\uFF0C\u53EA\u62FF\u6765\u548C\u4F60\u8BB2\u8FC7\u7684\u6545\u4E8B\u5BF9\u5BF9\u8D26\u3002",
+  estimatedMinutes: "5\u20137 \u5206\u949F",
+  questionType: "likert_5",
+  scoringMode: "dimension_score",
+  pageSize: 5,
+  countsAsEvidence: true,
+  options: [
+    { value: 1, label: "\u5F88\u4E0D\u7B26\u5408", shortLabel: "\u5F88\u4E0D\u7B26\u5408" },
+    { value: 2, label: "\u8F83\u4E0D\u7B26\u5408", shortLabel: "\u8F83\u4E0D\u7B26\u5408" },
+    { value: 3, label: "\u8BF4\u4E0D\u597D", shortLabel: "\u8BF4\u4E0D\u597D" },
+    { value: 4, label: "\u8F83\u7B26\u5408", shortLabel: "\u8F83\u7B26\u5408" },
+    { value: 5, label: "\u975E\u5E38\u7B26\u5408", shortLabel: "\u975E\u5E38\u7B26\u5408" }
+  ],
+  dimensions: [
+    {
+      key: "E",
+      name: "\u5916\u5411\u6027",
+      highExp: "\u5728\u4EBA\u7FA4\u4E0E\u4E92\u52A8\u4E2D\u66F4\u6709\u80FD\u91CF\uFF0C\u4E50\u4E8E\u4E3B\u52A8\u8868\u8FBE",
+      midExp: "\u793E\u4EA4\u4E0E\u72EC\u5904\u6BD4\u8F83\u5747\u8861\uFF0C\u89C6\u573A\u666F\u5207\u6362\u72B6\u6001",
+      lowExp: "\u66F4\u591A\u4ECE\u72EC\u5904\u4E0E\u5B89\u9759\u601D\u8003\u4E2D\u6062\u590D\u80FD\u91CF"
+    },
+    {
+      key: "A",
+      name: "\u5B9C\u4EBA\u6027",
+      highExp: "\u770B\u91CD\u5408\u4F5C\u3001\u4F53\u8C05\u4ED6\u4EBA\u611F\u53D7\uFF0C\u5BB9\u6613\u8BA9\u4EBA\u89C9\u5F97\u6E29\u548C\u597D\u76F8\u5904",
+      midExp: "\u5728\u987E\u53CA\u4ED6\u4EBA\u4E0E\u575A\u6301\u5DF1\u89C1\u4E4B\u95F4\u6BD4\u8F83\u5E73\u8861",
+      lowExp: "\u5BF9\u4E8B\u4E0D\u5BF9\u4EBA\uFF0C\u6562\u4E8E\u76F4\u63A5\u8868\u8FBE\u5206\u6B67\u4E0E\u8FB9\u754C"
+    },
+    {
+      key: "C",
+      name: "\u5C3D\u8D23\u6027",
+      highExp: "\u505A\u4E8B\u6709\u8BA1\u5212\u3001\u8BB2\u6761\u7406\uFF0C\u7B54\u5E94\u7684\u4E8B\u901A\u5E38\u4F1A\u7A33\u59A5\u843D\u5730",
+      midExp: "\u8BA1\u5212\u6027\u4E0E\u7075\u6D3B\u5EA6\u9002\u4E2D\uFF0C\u91CD\u8981\u8282\u70B9\u4F1A\u6536\u7D27\u8282\u594F",
+      lowExp: "\u66F4\u504F\u968F\u6027\u7075\u6D3B\uFF0C\u4E0D\u559C\u6B22\u88AB\u7E41\u7410\u7684\u8BA1\u5212\u548C\u7EC6\u5219\u6846\u4F4F"
+    },
+    {
+      key: "ES",
+      name: "\u60C5\u7EEA\u7A33\u5B9A\u6027",
+      highExp: "\u9762\u5BF9\u538B\u529B\u548C\u53D8\u52A8\u65F6\u6BD4\u8F83\u5E73\u7A33\uFF0C\u4E0D\u5BB9\u6613\u88AB\u60C5\u7EEA\u957F\u65F6\u95F4\u7275\u7740\u8D70",
+      midExp: "\u60C5\u7EEA\u8D77\u4F0F\u548C\u591A\u6570\u4EBA\u5DEE\u4E0D\u591A\uFF0C\u538B\u529B\u5927\u65F6\u4F1A\u6CE2\u52A8\u4F46\u80FD\u6162\u6162\u7F13\u8FC7\u6765",
+      lowExp: "\u5BF9\u538B\u529B\u3001\u8BC4\u4EF7\u548C\u73AF\u5883\u53D8\u5316\u66F4\u654F\u611F\uFF0C\u5BB9\u6613\u601D\u8651\u8F83\u591A"
+    },
+    {
+      key: "O",
+      name: "\u5F00\u653E\u6027",
+      highExp: "\u559C\u6B22\u65B0\u60F3\u6CD5\u3001\u65B0\u89C6\u89D2\u548C\u65B0\u505A\u6CD5\uFF0C\u597D\u5947\u5FC3\u6BD4\u8F83\u5F3A",
+      midExp: "\u5BF9\u65B0\u4E8B\u7269\u4E0E\u6210\u719F\u505A\u6CD5\u4FDD\u6301\u5E73\u8861\uFF0C\u65E2\u80FD\u5C1D\u65B0\u4E5F\u770B\u91CD\u5B9E\u7528",
+      lowExp: "\u504F\u597D\u8E0F\u5B9E\u3001\u660E\u786E\u3001\u7ECF\u8FC7\u9A8C\u8BC1\u7684\u505A\u6CD5\uFF0C\u4E0D\u592A\u7231\u7A7A\u60F3"
+    }
+  ],
+  questions: [
+    // 第 1 页（1–5）
+    { id: "b5_01", order: 1, dimension: "E", reverse: false, text: "\u5728\u805A\u4F1A\u6216\u70ED\u95F9\u7684\u573A\u5408\u91CC\uFF0C\u6211\u5E38\u5E38\u662F\u5E26\u52A8\u6C14\u6C1B\u7684\u90A3\u4E2A\u4EBA" },
+    { id: "b5_02", order: 2, dimension: "A", reverse: true, text: "\u6211\u5E73\u65F6\u4E0D\u592A\u628A\u522B\u4EBA\u7684\u4E8B\u653E\u5728\u5FC3\u4E0A" },
+    { id: "b5_03", order: 3, dimension: "C", reverse: false, text: "\u505A\u4E8B\u4E4B\u524D\uFF0C\u6211\u4E60\u60EF\u63D0\u524D\u505A\u597D\u51C6\u5907" },
+    { id: "b5_04", order: 4, dimension: "ES", reverse: true, text: "\u6211\u5F88\u5BB9\u6613\u56E0\u4E3A\u538B\u529B\u800C\u611F\u5230\u7D27\u7EF7\u6216\u7126\u8651" },
+    { id: "b5_05", order: 5, dimension: "O", reverse: false, text: "\u6211\u7684\u8868\u8FBE\u548C\u8BCD\u6C47\u6BD4\u8F83\u4E30\u5BCC\uFF0C\u559C\u6B22\u7422\u78E8\u600E\u4E48\u628A\u60F3\u6CD5\u8BF4\u900F" },
+    // 第 2 页（6–10）
+    { id: "b5_06", order: 6, dimension: "E", reverse: true, text: "\u5728\u591A\u6570\u573A\u5408\u91CC\uFF0C\u6211\u8BDD\u4E0D\u7B97\u591A" },
+    { id: "b5_07", order: 7, dimension: "A", reverse: false, text: "\u6211\u5BF9\u8EAB\u8FB9\u7684\u4EBA\u548C\u4ED6\u4EEC\u7684\u6545\u4E8B\u633A\u611F\u5174\u8DA3" },
+    { id: "b5_08", order: 8, dimension: "C", reverse: true, text: "\u6211\u7ECF\u5E38\u968F\u624B\u628A\u4E1C\u897F\u4E71\u653E\uFF0C\u4E0D\u592A\u987E\u5F97\u4E0A\u6536\u62FE" },
+    { id: "b5_09", order: 9, dimension: "ES", reverse: false, text: "\u5927\u591A\u6570\u65F6\u5019\uFF0C\u6211\u7684\u72B6\u6001\u90FD\u6BD4\u8F83\u653E\u677E\u3001\u5E73\u7A33" },
+    { id: "b5_10", order: 10, dimension: "O", reverse: true, text: "\u6211\u5BF9\u62BD\u8C61\u7684\u6982\u5FF5\u6216\u7406\u8BBA\u4E0D\u592A\u5BB9\u6613\u63D0\u5F97\u8D77\u5174\u8DA3" },
+    // 第 3 页（11–15）
+    { id: "b5_11", order: 11, dimension: "E", reverse: false, text: "\u548C\u4E00\u7FA4\u4EBA\u5F85\u5728\u4E00\u8D77\u65F6\uFF0C\u6211\u89C9\u5F97\u633A\u81EA\u5728\u7684" },
+    { id: "b5_12", order: 12, dimension: "A", reverse: true, text: "\u6709\u65F6\u5019\u6211\u8BF4\u8BDD\u592A\u76F4\uFF0C\u5BB9\u6613\u65E0\u610F\u95F4\u523A\u5230\u522B\u4EBA" },
+    { id: "b5_13", order: 13, dimension: "C", reverse: false, text: "\u6211\u505A\u4E8B\u6BD4\u8F83\u7559\u610F\u7EC6\u8282\uFF0C\u4E0D\u5BB9\u6613\u6F0F\u6389\u5173\u952E\u70B9" },
+    { id: "b5_14", order: 14, dimension: "ES", reverse: true, text: "\u6211\u5E38\u5E38\u4F1A\u63D0\u524D\u62C5\u5FC3\u5F88\u591A\u53EF\u80FD\u51FA\u5C94\u5B50\u7684\u4E8B" },
+    { id: "b5_15", order: 15, dimension: "O", reverse: false, text: "\u6211\u7684\u60F3\u8C61\u529B\u6BD4\u8F83\u6D3B\u8DC3\uFF0C\u8111\u5B50\u91CC\u5E38\u5192\u51FA\u5404\u79CD\u753B\u9762\u6216\u70B9\u5B50" },
+    // 第 4 页（16–20）
+    { id: "b5_16", order: 16, dimension: "E", reverse: true, text: "\u5728\u56E2\u961F\u6216\u7FA4\u4F53\u91CC\uFF0C\u6211\u66F4\u4E60\u60EF\u9000\u5728\u540E\u9762\uFF0C\u4E0D\u592A\u7231\u62A2\u98CE\u5934" },
+    { id: "b5_17", order: 17, dimension: "A", reverse: false, text: "\u522B\u4EBA\u96BE\u8FC7\u6216\u9047\u5230\u96BE\u5904\u65F6\uFF0C\u6211\u5F88\u5BB9\u6613\u611F\u540C\u8EAB\u53D7" },
+    { id: "b5_18", order: 18, dimension: "C", reverse: true, text: "\u4E8B\u60C5\u4E00\u591A\uFF0C\u6211\u5BB9\u6613\u628A\u8282\u594F\u548C\u684C\u9762\u90FD\u641E\u5F97\u6709\u70B9\u4E71" },
+    { id: "b5_19", order: 19, dimension: "ES", reverse: false, text: "\u6211\u5F88\u5C11\u9677\u5165\u957F\u65F6\u95F4\u7684\u4F4E\u843D\u6216\u6CAE\u4E27" },
+    { id: "b5_20", order: 20, dimension: "O", reverse: true, text: "\u6211\u4E0D\u600E\u4E48\u5BF9\u5929\u9A6C\u884C\u7A7A\u7684\u62BD\u8C61\u8BDD\u9898\u611F\u5174\u8DA3" },
+    // 第 5 页（21–25）
+    { id: "b5_21", order: 21, dimension: "E", reverse: false, text: "\u6211\u5E38\u5E38\u4F1A\u4E3B\u52A8\u5F00\u542F\u8BDD\u9898\uFF0C\u5148\u548C\u522B\u4EBA\u804A\u8D77\u6765" },
+    { id: "b5_22", order: 22, dimension: "A", reverse: true, text: "\u5982\u679C\u4E0D\u662F\u5206\u5185\u7684\u4E8B\uFF0C\u6211\u4E0D\u592A\u5173\u5FC3\u522B\u4EBA\u7684\u9EBB\u70E6" },
+    { id: "b5_23", order: 23, dimension: "C", reverse: false, text: "\u624B\u5934\u6709\u5F85\u529E\u6216\u7410\u4E8B\u65F6\uFF0C\u6211\u503E\u5411\u4E8E\u5C3D\u5FEB\u5904\u7406\u6389\uFF0C\u4E0D\u62D6\u7740" },
+    { id: "b5_24", order: 24, dimension: "ES", reverse: true, text: "\u4E00\u70B9\u7A81\u53D1\u72B6\u51B5\u6216\u5C0F\u63D2\u66F2\uFF0C\u5C31\u5BB9\u6613\u8BA9\u6211\u5FC3\u70E6\u610F\u4E71" },
+    { id: "b5_25", order: 25, dimension: "O", reverse: false, text: "\u9762\u5BF9\u95EE\u9898\u65F6\uFF0C\u6211\u7ECF\u5E38\u80FD\u60F3\u51FA\u633A\u4E0D\u9519\u7684\u65B0\u70B9\u5B50" },
+    // 第 6 页（26–30）
+    { id: "b5_26", order: 26, dimension: "E", reverse: true, text: "\u5F88\u591A\u65F6\u5019\u6211\u89C9\u5F97\u6CA1\u4EC0\u4E48\u975E\u8BF4\u4E0D\u53EF\u7684\u8BDD\uFF0C\u5B81\u613F\u5B89\u9759\u542C\u7740" },
+    { id: "b5_27", order: 27, dimension: "A", reverse: false, text: "\u6211\u5FC3\u633A\u8F6F\u7684\uFF0C\u4E0D\u592A\u5FCD\u5FC3\u5BF9\u522B\u4EBA\u592A\u82DB\u523B" },
+    { id: "b5_28", order: 28, dimension: "C", reverse: true, text: "\u7528\u5B8C\u4E1C\u897F\u540E\uFF0C\u6211\u5E38\u5E38\u5FD8\u8BB0\u653E\u56DE\u539F\u6765\u7684\u5730\u65B9" },
+    { id: "b5_29", order: 29, dimension: "ES", reverse: true, text: "\u9047\u5230\u4E0D\u987A\u5FC3\u7684\u4E8B\uFF0C\u6211\u5FC3\u91CC\u5F88\u5BB9\u6613\u5192\u706B\u6216\u70E6\u8E81" },
+    { id: "b5_30", order: 30, dimension: "O", reverse: true, text: "\u6BD4\u8D77\u5929\u9A6C\u884C\u7A7A\u5730\u60F3\u8C61\uFF0C\u6211\u66F4\u770B\u91CD\u773C\u524D\u7684\u73B0\u5B9E\u60C5\u51B5" },
+    // 第 7 页（31–35）
+    { id: "b5_31", order: 31, dimension: "E", reverse: false, text: "\u5728\u805A\u4F1A\u6216\u793E\u4EA4\u6D3B\u52A8\u91CC\uFF0C\u6211\u80FD\u548C\u5F88\u591A\u4E0D\u540C\u7684\u4EBA\u804A\u5F97\u6765" },
+    { id: "b5_32", order: 32, dimension: "A", reverse: true, text: "\u5176\u5B9E\u6211\u5E73\u65F6\u5BF9\u522B\u4EBA\u8FC7\u5F97\u600E\u4E48\u6837\u5E76\u4E0D\u662F\u5F88\u611F\u5174\u8DA3" },
+    { id: "b5_33", order: 33, dimension: "C", reverse: false, text: "\u6211\u559C\u6B22\u751F\u6D3B\u548C\u5DE5\u4F5C\u6709\u79E9\u5E8F\u3001\u6709\u6761\u7406" },
+    { id: "b5_34", order: 34, dimension: "ES", reverse: true, text: "\u6211\u7684\u60C5\u7EEA\u8D77\u4F0F\u6709\u65F6\u633A\u5927\u7684\uFF0C\u4E00\u4F1A\u513F\u597D\u4E00\u4F1A\u513F\u4F4E\u843D" },
+    { id: "b5_35", order: 35, dimension: "O", reverse: false, text: "\u63A5\u89E6\u65B0\u6982\u5FF5\u6216\u65B0\u9886\u57DF\u65F6\uFF0C\u6211\u901A\u5E38\u7406\u89E3\u5F97\u6BD4\u8F83\u5FEB" },
+    // 第 8 页（36–40）
+    { id: "b5_36", order: 36, dimension: "E", reverse: true, text: "\u6211\u4E0D\u592A\u559C\u6B22\u6210\u4E3A\u5168\u573A\u6CE8\u76EE\u7684\u7126\u70B9" },
+    { id: "b5_37", order: 37, dimension: "A", reverse: false, text: "\u670B\u53CB\u6216\u540C\u4E8B\u9700\u8981\u5E2E\u5FD9\u65F6\uFF0C\u6211\u613F\u610F\u4E13\u95E8\u817E\u51FA\u65F6\u95F4\u7167\u987E\u5BF9\u65B9" },
+    { id: "b5_38", order: 38, dimension: "C", reverse: true, text: "\u9047\u5230\u67AF\u71E5\u7684\u4F8B\u884C\u4EFB\u52A1\u65F6\uFF0C\u6211\u6709\u65F6\u4F1A\u60F3\u529E\u6CD5\u7ED5\u5F00\u6216\u62D6\u5EF6" },
+    { id: "b5_39", order: 39, dimension: "ES", reverse: true, text: "\u6211\u9694\u4E09\u5C94\u4E94\u5C31\u4F1A\u89C9\u5F97\u5FC3\u60C5\u83AB\u540D\u5176\u5999\u5730\u6C89\u4E0B\u6765" },
+    { id: "b5_40", order: 40, dimension: "O", reverse: false, text: "\u6211\u559C\u6B22\u7528\u51C6\u786E\u3001\u6709\u5C42\u6B21\u7684\u8BED\u8A00\u6765\u8868\u8FBE\u590D\u6742\u60F3\u6CD5" },
+    // 第 9 页（41–45）
+    { id: "b5_41", order: 41, dimension: "E", reverse: false, text: "\u88AB\u5927\u5BB6\u56F4\u7740\u770B\u6216\u7AD9\u5230\u53F0\u524D\u65F6\uFF0C\u6211\u5E76\u4E0D\u4F1A\u89C9\u5F97\u522B\u626D" },
+    { id: "b5_42", order: 42, dimension: "A", reverse: false, text: "\u6211\u80FD\u654F\u9510\u5730\u5BDF\u89C9\u5230\u522B\u4EBA\u5F53\u4E0B\u771F\u5B9E\u7684\u60C5\u7EEA\u53D8\u5316" },
+    { id: "b5_43", order: 43, dimension: "C", reverse: false, text: "\u6211\u4F1A\u7ED9\u81EA\u5DF1\u5217\u8BA1\u5212\u6216\u65E5\u7A0B\uFF0C\u5E76\u5C3D\u91CF\u6309\u8282\u594F\u63A8\u8FDB" },
+    { id: "b5_44", order: 44, dimension: "ES", reverse: true, text: "\u5C0F\u4E8B\u5806\u79EF\u8D77\u6765\u65F6\uFF0C\u6211\u6BD4\u8F83\u5BB9\u6613\u88AB\u6FC0\u6012\u6216\u5931\u53BB\u8010\u5FC3" },
+    { id: "b5_45", order: 45, dimension: "O", reverse: false, text: "\u6211\u5E73\u65F6\u4F1A\u4E13\u95E8\u82B1\u65F6\u95F4\u53BB\u601D\u8003\u3001\u590D\u76D8\u548C\u7422\u78E8\u4E8B\u60C5\u80CC\u540E\u7684\u89C4\u5F8B" },
+    // 第 10 页（46–50）
+    { id: "b5_46", order: 46, dimension: "E", reverse: true, text: "\u9762\u5BF9\u4E0D\u719F\u7684\u964C\u751F\u4EBA\u65F6\uFF0C\u6211\u901A\u5E38\u4F1A\u6BD4\u8F83\u5B89\u9759\u3001\u6162\u70ED" },
+    { id: "b5_47", order: 47, dimension: "A", reverse: false, text: "\u548C\u6211\u76F8\u5904\u65F6\uFF0C\u522B\u4EBA\u901A\u5E38\u5BB9\u6613\u653E\u677E\u4E0B\u6765\u3001\u89C9\u5F97\u81EA\u5728" },
+    { id: "b5_48", order: 48, dimension: "C", reverse: false, text: "\u4EA4\u7ED9\u6211\u7684\u5DE5\u4F5C\uFF0C\u6211\u8981\u6C42\u81EA\u5DF1\u505A\u5F97\u7EC6\u81F4\u3001\u7ECF\u5F97\u8D77\u68C0\u9A8C" },
+    { id: "b5_49", order: 49, dimension: "ES", reverse: true, text: "\u6211\u7ECF\u5E38\u4F1A\u89C9\u5F97\u83AB\u540D\u70E6\u95F7\u3001\u5FC3\u91CC\u4E0D\u592A\u8E0F\u5B9E" },
+    { id: "b5_50", order: 50, dimension: "O", reverse: false, text: "\u6211\u8111\u5B50\u91CC\u7ECF\u5E38\u5192\u51FA\u5404\u79CD\u65B0\u70B9\u5B50\uFF0C\u603B\u60F3\u8BD5\u8BD5\u4E0D\u4E00\u6837\u7684\u505A\u6CD5" }
+  ]
+};
+
+// server/scales/registry.ts
+var BUILTIN_SCALES_LIST = [
+  BIG5_IPIP50_SCALE
+  // 后续接入团队自研优化版量表（替代 VIA / 盖洛普 / MBTI）时直接在此注册
+];
+var SCALE_MAP = new Map(
+  BUILTIN_SCALES_LIST.map((s) => [s.id, s])
+);
+
 // server/store.ts
 import { createClient } from "@supabase/supabase-js";
 
@@ -2646,11 +2775,19 @@ async function getRuntimeDb(ensureUserId) {
           if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
         end $$;
       `);
-      const sqlPath = path.resolve(
+      const migrationsDir = path.resolve(process.cwd(), "supabase/migrations");
+      const sqlFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+      for (const file of sqlFiles) {
+        await pg.exec(fs.readFileSync(path.join(migrationsDir, file), "utf8"));
+      }
+    } else {
+      const incrementalPath = path.resolve(
         process.cwd(),
-        "supabase/migrations/20261128140000_findme_v05_init.sql"
+        "supabase/migrations/20261130220000_builtin_assessments.sql"
       );
-      await pg.exec(fs.readFileSync(sqlPath, "utf8"));
+      if (fs.existsSync(incrementalPath)) {
+        await pg.exec(fs.readFileSync(incrementalPath, "utf8"));
+      }
     }
     cachedDb = wrapPgliteAsSupabase(pg);
   }

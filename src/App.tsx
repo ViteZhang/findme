@@ -63,6 +63,7 @@ export function App() {
   const [workspaceState, setWorkspaceState] = useState<any>(null);
   const [hotlines, setHotlines] = useState<Record<string, any>>({});
   const [valuesPool, setValuesPool] = useState<string[]>([]);
+  const [builtinScales, setBuiltinScales] = useState<any[]>([]);
 
   const [navStack, setNavStack] = useState<RouteState[]>([{ name: 'home' }]);
   const currentRoute = navStack[navStack.length - 1] || { name: 'home' };
@@ -70,6 +71,7 @@ export function App() {
   const [activeConv, setActiveConv] = useState<any>(null);
   const [activeMessages, setActiveMessages] = useState<any[]>([]);
   const [activeAssessment, setActiveAssessment] = useState<any>(null);
+  const [activeScale, setActiveScale] = useState<any>(null);
   const [streamingText, setStreamingText] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [sendError, setSendError] = useState<{ text: string; message: string } | null>(null);
@@ -132,8 +134,17 @@ export function App() {
       setWorkspaceState(data.state);
       setHotlines(data.hotlines || {});
       setValuesPool(data.valuesPool || []);
+      setBuiltinScales(data.builtinScales || []);
       if (data.state?.assessments?.[0]) {
-        setActiveAssessment(data.state.assessments[0]);
+        const latest = data.state.assessments[0];
+        setActiveAssessment(latest);
+        if (latest.parse_status === 'in_progress' && latest.scale_id) {
+          callAppAction('assessment_get_scale', { scaleId: latest.scale_id })
+            .then((r) => {
+              if (r?.scale) setActiveScale(r.scale);
+            })
+            .catch(() => null);
+        }
       }
 
       // 若已同意隐私协议但尚未完成目标设定，自动恢复进入目标设定对话
@@ -252,6 +263,64 @@ export function App() {
     if (opts?.starterPrompt) {
       await handleSendChatMessage(opts.starterPrompt, undefined, res.conversation.id);
     }
+  };
+
+  const handleStartBuiltinAssessment = async (scaleId: string, forceNew = false) => {
+    await runWithBusy('正在准备站内测评…', async () => {
+      const res = await callAppAction('assessment_builtin_start', {
+        scaleId,
+        forceNew,
+      });
+      setActiveAssessment(res.assessment);
+      setActiveScale(res.scale);
+      setWorkspaceState(res.state);
+
+      const convRes = await callAppAction('start_conversation', {
+        skill: '测评解读',
+        forceNew: true,
+      });
+      setActiveConv(convRes.conversation);
+      setActiveMessages(convRes.messages || []);
+      setWorkspaceState(convRes.state);
+      pushRoute({ name: 'conversation', conversationId: convRes.conversation?.id });
+      if (res.resumed) {
+        showToast('已恢复上次的答题进度');
+      }
+    });
+  };
+
+  const handleSaveBuiltinDraft = async (
+    assessmentId: string,
+    answers: Record<string, number | string>,
+    currentPage: number,
+  ) => {
+    const res = await callAppAction('assessment_builtin_save_draft', {
+      assessmentId,
+      answers,
+      currentPage,
+    });
+    setActiveAssessment(res.assessment);
+    setWorkspaceState(res.state);
+  };
+
+  const handleSubmitBuiltinAssessment = async (
+    assessmentId: string,
+    answers: Record<string, number | string>,
+    ignoreQualityWarning = false,
+  ) => {
+    const res = await runWithBusy('正在计分并生成故事对照…', () =>
+      callAppAction('assessment_builtin_submit', {
+        assessmentId,
+        answers,
+        ignoreQualityWarning,
+      }),
+    );
+    setActiveAssessment(res.assessment);
+    setWorkspaceState(res.state);
+    if (!res.needsQualityConfirm) {
+      showToast('测评已完成 · 接下来逐条和你的真实经历对对账');
+    }
+    return res;
   };
 
   const handleSendChatMessage = async (
@@ -682,6 +751,7 @@ export function App() {
               state={workspaceState}
               valuesPool={valuesPool}
               activeAssessment={activeAssessment}
+              activeScale={activeScale}
               onSendMessage={(text, opts) => handleSendChatMessage(text, opts)}
               onRegenerateLast={handleRegenerateLastReply}
               onEditLastUserMessage={handleEditLastUserMessage}
@@ -763,6 +833,9 @@ export function App() {
                 setWorkspaceState(res.state);
                 return res;
               }}
+              onStartBuiltinAssessment={handleStartBuiltinAssessment}
+              onSaveBuiltinDraft={handleSaveBuiltinDraft}
+              onSubmitBuiltinAssessment={handleSubmitBuiltinAssessment}
               onAssessmentRespond={async (comparisonId, responseAction, userText) => {
                 if (!activeAssessment) return;
                 const res = await runWithBusy('正在记录你的反馈…', () =>
@@ -1023,10 +1096,14 @@ export function App() {
         )}
       </div>
 
-      {/* 全局测评上传弹窗 */}
+      {/* 全局测评双轨入口弹窗（站内自测 + 上传/粘贴报告） */}
       <UploadAssessmentModal
         open={uploadModalOpen}
         onClose={() => setUploadModalOpen(false)}
+        builtinScales={builtinScales}
+        existingAssessments={workspaceState?.assessments || []}
+        storyCount={(workspaceState?.stories || []).length}
+        onStartBuiltin={handleStartBuiltinAssessment}
         onUpload={async (payload) => {
           const res = await callAppAction('assessment_upload', payload);
           setActiveAssessment(res.assessment);

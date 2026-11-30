@@ -1,10 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ScaleClientPayload, ScaleScoreItem } from '../src/domain/scales.ts';
+import type { ClueType, DimensionType } from '../src/domain/types.ts';
 import { generateStructuredJson } from './gemini.ts';
+import {
+  getScaleById,
+  getScaleClientPayload,
+  runScaleQualityCheck,
+  scoreScaleAnswers,
+} from './scales/registry.ts';
 import {
   decodeValueRankingRow,
   encodeValueTradeoffs,
   type AssessmentComparisonItem,
   type AssessmentRecord,
+  type ClueRecord,
+  type StoryRecord,
   type ValueRankingRecord,
 } from './store.ts';
 import {
@@ -540,6 +550,261 @@ function heuristicParseAssessmentText(rawText: string): ParsedAssessmentPayload 
   return null;
 }
 
+function buildRuleBasedComparisons(
+  scores: Array<{ dimension: string; score: number | string; explanation: string }>,
+  activeClues: ClueRecord[],
+  stories: StoryRecord[],
+): AssessmentComparisonItem[] {
+  const comparisons: AssessmentComparisonItem[] = [];
+  const structClue = activeClues.find((c) => /(梳理|结构|计划|条理|流程|靠谱)/.test(c.statement));
+  const leadStory = stories.find((s) =>
+    /(负责人|统筹|组织|牵头|200\s*人|大型)/.test(`${s.title} ${s.star.task} ${s.star.action}`),
+  );
+  const empathyClue = activeClues.find((c) => /(共情|体谅|照顾|倾听|合作|温和)/.test(c.statement));
+  const calmClue = activeClues.find((c) => /(冷静|平稳|稳住|抗压|淡定)/.test(c.statement));
+
+  for (const sc of scores) {
+    const numScore = typeof sc.score === 'number' ? sc.score : Number(sc.score);
+    if (/尽责|计划|条理|审慎|统筹|责任/.test(sc.dimension) && (isNaN(numScore) || numScore >= 65)) {
+      if (structClue) {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: '吻合',
+          dimension: `${sc.dimension} 高`,
+          title: `${sc.dimension} 高 ↔ 已有经历`,
+          description: `你的${sc.dimension}很高（${sc.score}），这和你之前在混乱中把事情理清楚的经历一致。你觉得准吗？`,
+          target_clue_id: structClue.id,
+          status: 'pending',
+        });
+      } else {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: '新发现',
+          dimension: `${sc.dimension} 高`,
+          title: `${sc.dimension} 突出`,
+          description: `测评显示你做事很有计划、靠谱（${sc.score}），我们还没聊到相关的事。你有类似的经历吗？`,
+          status: 'pending',
+        });
+      }
+    } else if (/外向/.test(sc.dimension) && !isNaN(numScore) && numScore <= 40) {
+      if (leadStory) {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: '值得聊聊',
+          dimension: '外向性 偏低',
+          title: `外向性 偏低 ↔ ${leadStory.title}`,
+          description: `测评说你更多从独处中恢复能量（${sc.score}），但你讲过「${leadStory.title}」里担纲统筹的经历。你怎么看这一点？`,
+          status: 'pending',
+        });
+      }
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: '新发现',
+        dimension: '外向性 偏低',
+        title: '独处恢复能量',
+        description: '测评显示你更习惯通过独处来恢复能量。平时忙完一阵后，你也是这样充电的吗？',
+        status: 'pending',
+      });
+    } else if (/外向/.test(sc.dimension) && !isNaN(numScore) && numScore >= 65) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: '新发现',
+        dimension: '外向性 较高',
+        title: '在互动与人群中更有能量',
+        description: `测评显示你在与人互动、表达时更有活力（${sc.score}）。平时和别人一起做事会让你充电吗？`,
+        status: 'pending',
+      });
+    } else if (/开放|好奇|创造|学习|新想法/.test(sc.dimension) && (isNaN(numScore) || numScore >= 65)) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: '新发现',
+        dimension: `${sc.dimension} 较高`,
+        title: `${sc.dimension} 较高`,
+        description: `测评说你${sc.explanation}（${sc.score}），我们之前还没聊到这块。你觉得像自己吗？`,
+        status: 'pending',
+      });
+    } else if (/宜人/.test(sc.dimension) && !isNaN(numScore) && numScore >= 65) {
+      if (empathyClue) {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: '吻合',
+          dimension: '宜人性 较高',
+          title: `宜人性 较高 ↔ ${empathyClue.statement.slice(0, 14)}`,
+          description: `你的宜人性偏高（${sc.score}），这和你平时体谅他人、看重合作的状态挺一致。你觉得准吗？`,
+          target_clue_id: empathyClue.id,
+          status: 'pending',
+        });
+      } else {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: '新发现',
+          dimension: '宜人性 较高',
+          title: '看重合作与体谅他人',
+          description: `测评显示你比较体谅他人感受、看重合作（${sc.score}）。在团队里你常扮演让大家安心的角色吗？`,
+          status: 'pending',
+        });
+      }
+    } else if (/宜人/.test(sc.dimension) && !isNaN(numScore) && numScore <= 38) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: '新发现',
+        dimension: '宜人性 偏低',
+        title: '对事不对人、敢于直说分歧',
+        description: `测评显示你更偏向直接表达真实立场，不太会为了迎合而妥协（${sc.score}）。这像平时的你吗？`,
+        status: 'pending',
+      });
+    } else if (/情绪稳定/.test(sc.dimension) && !isNaN(numScore) && numScore >= 65) {
+      if (calmClue) {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: '吻合',
+          dimension: '情绪稳定性 较高',
+          title: `情绪稳定性 较高 ↔ 已有经历`,
+          description: `测评显示你在压力下比较平稳（${sc.score}），和你之前临场稳住局面的经历相呼应。你觉得准吗？`,
+          target_clue_id: calmClue.id,
+          status: 'pending',
+        });
+      } else {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: '新发现',
+          dimension: '情绪稳定性 较高',
+          title: '面对压力比较平稳',
+          description: `测评显示你面对变动或压力时情绪比较稳（${sc.score}）。平时遇到突发状况你也是这样吗？`,
+          status: 'pending',
+        });
+      }
+    } else if (/情绪稳定/.test(sc.dimension) && !isNaN(numScore) && numScore <= 38) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: '新发现',
+        dimension: '情绪稳定性 偏低',
+        title: '对压力和环境变化更敏感',
+        description: `测评显示你对压力和周围变化感知得比较敏锐，容易想得多（${sc.score}）。这符合你近期的真实感受吗？`,
+        status: 'pending',
+      });
+    }
+  }
+
+  if (comparisons.length === 0 && scores.length > 0) {
+    const sorted = [...scores].sort((a, b) => {
+      const na = typeof a.score === 'number' ? Math.abs(a.score - 50) : 20;
+      const nb = typeof b.score === 'number' ? Math.abs(b.score - 50) : 20;
+      return nb - na;
+    });
+    for (const sc of sorted.slice(0, 3)) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: '新发现',
+        dimension: sc.dimension,
+        title: `${sc.dimension}（${sc.score}）`,
+        description: `测评显示「${sc.dimension}」方面：${sc.explanation}（${sc.score}）。这符合你平时的真实状态吗？`,
+        status: 'pending',
+      });
+    }
+  }
+
+  return comparisons.slice(0, 5);
+}
+
+async function buildAssessmentComparisons(
+  instrument: string,
+  scores: Array<{ dimension: string; score: number | string; explanation: string }>,
+  activeClues: ClueRecord[],
+  stories: StoryRecord[],
+): Promise<AssessmentComparisonItem[]> {
+  const fallback = buildRuleBasedComparisons(scores, activeClues, stories);
+  const hasApiKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
+  if (!hasApiKey || (activeClues.length === 0 && stories.length === 0)) {
+    return fallback;
+  }
+
+  try {
+    const clueBriefs = activeClues.slice(0, 15).map((c) => ({
+      id: c.id,
+      statement: c.statement,
+      type: c.type,
+      dimension: c.dimension,
+      level: c.confidence.level,
+    }));
+    const storyBriefs = stories.slice(0, 8).map((s) => ({
+      title: s.title,
+      mode: s.mode,
+      action: s.star.action.slice(0, 120),
+      result: s.star.result.slice(0, 100),
+      key_moment: s.key_moment.slice(0, 100),
+    }));
+
+    const gen = await generateStructuredJson<{
+      comparisons: Array<{
+        kind: '吻合' | '值得聊聊' | '新发现';
+        dimension: string;
+        title: string;
+        description: string;
+        target_clue_id?: string | null;
+      }>;
+    }>({
+      tier: 'chat',
+      temperature: 0.2,
+      systemInstruction: `你是「照见」自我探索教练的测评对照分析器。
+请根据用户的「${instrument}」维度分数、已有线索和真实故事，挑出 3 到 5 条最有价值的对照项，帮助用户把测评结果和真实经历交叉印证。
+严格遵守以下规则：
+1. kind 只能是 "吻合"、"值得聊聊"（分数与某段真实故事/线索存在反差或张力）、"新发现"（测评突出但对话中尚未聊到的特质）。
+2. 当 kind 为 "吻合" 时，target_clue_id 必须严格等于已有线索列表中的某个 id；如果找不到明确对应的已有线索，请改为 "新发现" 且 target_clue_id 为 null。
+3. description 必须是温和、克制、大白话的 1-2 句教练追问（严禁贴“你是XX型人”标签，严禁堆砌临床术语），并在句末自然发问（如“你觉得准吗？”“你怎么看这一点？”）。
+4. 只输出严格 JSON：{"comparisons":[{"kind":"吻合|值得聊聊|新发现","dimension":"尽责性 高","title":"简短标题","description":"教练追问","target_clue_id":null}]}`,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: JSON.stringify(
+                { instrument, scores, activeClues: clueBriefs, stories: storyBriefs },
+                null,
+                2,
+              ),
+            },
+          ],
+        },
+      ],
+    });
+
+    const validClueIds = new Set(activeClues.map((c) => c.id));
+    const rawItems = gen.data?.comparisons;
+    if (Array.isArray(rawItems) && rawItems.length > 0) {
+      const cleaned: AssessmentComparisonItem[] = [];
+      for (const it of rawItems.slice(0, 5)) {
+        if (!it?.title || !it?.description || !it?.dimension) continue;
+        let kind: AssessmentComparisonItem['kind'] =
+          it.kind === '吻合' || it.kind === '值得聊聊' || it.kind === '新发现'
+            ? it.kind
+            : '新发现';
+        const targetClueId =
+          it.target_clue_id && validClueIds.has(it.target_clue_id) ? it.target_clue_id : null;
+        if (kind === '吻合' && !targetClueId) {
+          kind = '新发现';
+        }
+        cleaned.push({
+          id: `cmp_${cleaned.length + 1}`,
+          kind,
+          dimension: String(it.dimension).slice(0, 32),
+          title: String(it.title).slice(0, 48),
+          description: String(it.description).slice(0, 220),
+          ...(targetClueId ? { target_clue_id: targetClueId } : {}),
+          status: 'pending',
+        });
+      }
+      if (cleaned.length > 0) {
+        return cleaned;
+      }
+    }
+  } catch {
+    // 模型不可用或超时时自动回退至规则引擎
+  }
+
+  return fallback;
+}
+
 export async function parseAndCreateAssessmentTool(
   db: SupabaseClient,
   userId: string,
@@ -645,79 +910,16 @@ export async function parseAndCreateAssessmentTool(
   }
 
   const isMbti = parsed.instrument === 'MBTI';
-  const comparisons: AssessmentComparisonItem[] = [];
+  let comparisons: AssessmentComparisonItem[] = [];
 
   if (!isMbti) {
-    // 基于用户已有线索与故事，自动构建「吻合」「值得聊聊（矛盾）」「新发现」逐条对照项
     const activeClues = state.clues.filter((c) => c.confidence.level !== '已归档');
-    const structClue = activeClues.find((c) => /(梳理|结构|计划|条理|流程|靠谱)/.test(c.statement));
-    const leadStory = state.stories.find((s) => /(负责人|统筹|组织|牵头|200\s*人|大型)/.test(`${s.title} ${s.star.task} ${s.star.action}`));
-
-    for (const sc of parsed.scores) {
-      const numScore = typeof sc.score === 'number' ? sc.score : Number(sc.score);
-      if (/尽责|计划|条理|审慎|统筹|责任/.test(sc.dimension) && (isNaN(numScore) || numScore >= 65)) {
-        if (structClue) {
-          comparisons.push({
-            id: `cmp_${comparisons.length + 1}`,
-            kind: '吻合',
-            dimension: `${sc.dimension} 高`,
-            title: `${sc.dimension} 高 ↔ 已有经历`,
-            description: `你的${sc.dimension}很高（${sc.score}），这和你之前在混乱中把事情理清楚的经历一致。你觉得准吗？`,
-            target_clue_id: structClue.id,
-            status: 'pending',
-          });
-        } else {
-          comparisons.push({
-            id: `cmp_${comparisons.length + 1}`,
-            kind: '新发现',
-            dimension: `${sc.dimension} 高`,
-            title: `${sc.dimension} 突出`,
-            description: `测评显示你做事很有计划、靠谱（${sc.score}），我们还没聊到相关的事。你有类似的经历吗？`,
-            status: 'pending',
-          });
-        }
-      } else if (/外向/.test(sc.dimension) && !isNaN(numScore) && numScore <= 40) {
-        if (leadStory) {
-          comparisons.push({
-            id: `cmp_${comparisons.length + 1}`,
-            kind: '值得聊聊',
-            dimension: '外向性 偏低',
-            title: `外向性 偏低 ↔ ${leadStory.title}`,
-            description: `测评说你更多从独处中恢复能量（${sc.score}），但你讲过「${leadStory.title}」里担纲统筹的经历。你怎么看这一点？`,
-            status: 'pending',
-          });
-        }
-        comparisons.push({
-          id: `cmp_${comparisons.length + 1}`,
-          kind: '新发现',
-          dimension: '外向性 偏低',
-          title: '独处恢复能量',
-          description: '测评显示你更习惯通过独处来恢复能量。平时忙完一阵后，你也是这样充电的吗？',
-          status: 'pending',
-        });
-      } else if (/开放|好奇|创造|学习|新想法/.test(sc.dimension) && (isNaN(numScore) || numScore >= 65)) {
-        comparisons.push({
-          id: `cmp_${comparisons.length + 1}`,
-          kind: '新发现',
-          dimension: `${sc.dimension} 较高`,
-          title: `${sc.dimension} 较高`,
-          description: `测评说你${sc.explanation}（${sc.score}），我们之前还没聊到这块。你觉得像自己吗？`,
-          status: 'pending',
-        });
-      }
-    }
-
-    if (comparisons.length === 0 && parsed.scores[0]) {
-      const first = parsed.scores[0];
-      comparisons.push({
-        id: 'cmp_1',
-        kind: '新发现',
-        dimension: first.dimension,
-        title: `${first.dimension}（${first.score}）`,
-        description: `测评显示「${first.dimension}」比较突出（${first.explanation}）。这符合你平时的真实状态吗？`,
-        status: 'pending',
-      });
-    }
+    comparisons = await buildAssessmentComparisons(
+      parsed.instrument,
+      parsed.scores,
+      activeClues,
+      state.stories,
+    );
   }
 
   // R7：若用户此前已记住「删除原文件」偏好（keep_raw_assessment === false），解析完成后立即自动清理原件
@@ -795,13 +997,14 @@ export async function respondAssessmentComparisonTool(
   } else if (item.kind === '吻合' && input.action === 'agree' && item.target_clue_id) {
     item.status = 'responded';
     item.user_response = input.userText || '准';
-    const scoreInfo = assessment.scores[0];
+    const matchedScore =
+      assessment.scores.find((s) => item.dimension.includes(s.dimension)) || assessment.scores[0];
     const evRes = await addEvidenceTool(db, userId, {
       clueId: item.target_clue_id,
       sourceType: '测评',
       sourceRef: assessment.instrument,
       sourceTitle: assessment.instrument,
-      excerpt: `${item.dimension}${scoreInfo ? `（${scoreInfo.score}）` : ''}`,
+      excerpt: `${item.dimension}${matchedScore ? `（${matchedScore.score}）` : ''}`,
       interpretation: `与${assessment.instrument}结果吻合`,
       strength: '中',
       userConfirmed: true,
@@ -815,11 +1018,15 @@ export async function respondAssessmentComparisonTool(
     item.user_response = input.userText || '两个都对';
     // 识别习得技能（能做但做完很累、需要恢复）
     if (input.action === 'both_explain' || /(累|恢复|耗|一个人待|缓)/.test(input.userText || '')) {
+      const isLeadTopic = /外向|牵头|统筹|活动/.test(`${item.title} ${item.description}`);
+      const learnedStatement = isLeadTopic
+        ? '能牵头大型活动，但做完需要较长时间恢复'
+        : `能胜任「${item.title.slice(0, 18)}」，但过程会消耗不少能量`;
       const learned = await createClueTool(db, userId, {
-        statement: '能牵头大型活动，但做完需要较长时间恢复',
+        statement: learnedStatement,
         type: '习得技能',
         dimension: '能力',
-        keywords: ['牵头', '恢复', '消耗'],
+        keywords: isLeadTopic ? ['牵头', '恢复', '消耗'] : ['消耗', '恢复', item.dimension.slice(0, 6)],
         createdBy: '测评解读',
         userStance: '认同',
       });
@@ -837,18 +1044,56 @@ export async function respondAssessmentComparisonTool(
       await respondToClueTool(db, userId, { clueId: learned.id, stance: '认同' });
       createdClue = learned;
       item.created_clue_id = learned.id;
-      item.outcome_note = '新线索：能牵头大型活动，但做完需要较长时间恢复 · 习得技能';
+      item.outcome_note = `新线索：${learnedStatement} · 习得技能`;
     } else {
       item.outcome_note = `已记录你的看法：${(input.userText || '').slice(0, 40) || '以真实经历为准'}`;
     }
   } else if (item.kind === '新发现' && (input.action === 'agree' || input.action === 'note_new')) {
     item.status = 'responded';
     item.user_response = input.userText || '先记下';
-    const isEnergy = /独处|恢复|能量/.test(item.description);
+    const textForClassify = `${item.dimension} ${item.title} ${item.description}`;
+    let newType: ClueType = '优势候选';
+    let newDim: DimensionType = '性格';
+    let statement = item.title.replace(/[（(][^）)]*[）)]/g, '').trim() || item.dimension;
+
+    if (/独处|恢复能量/.test(textForClassify)) {
+      newType = '能量来源';
+      newDim = '能量';
+      statement = '独处时更容易恢复能量';
+    } else if (/互动|人群.*能量|外向.*高/.test(textForClassify)) {
+      newType = '能量来源';
+      newDim = '能量';
+      statement = '在与人互动和表达时更有能量';
+    } else if (/开放|新想法|好奇/.test(textForClassify)) {
+      newType = '优势候选';
+      newDim = '性格';
+      statement = '喜欢接触新想法与新做法';
+    } else if (/宜人.*高|合作|体谅/.test(textForClassify)) {
+      newType = '优势候选';
+      newDim = '关系';
+      statement = '看重合作、善于体谅他人感受';
+    } else if (/宜人.*低|直说分歧|对事不对人/.test(textForClassify)) {
+      newType = '行为模式';
+      newDim = '关系';
+      statement = '对事不对人，敢于直接表达分歧';
+    } else if (/情绪稳定.*低|敏感|压力/.test(textForClassify)) {
+      newType = '能量消耗';
+      newDim = '能量';
+      statement = '对压力和环境变化更敏感，容易思虑消耗';
+    } else if (/情绪稳定.*高|平稳/.test(textForClassify)) {
+      newType = '优势候选';
+      newDim = '性格';
+      statement = '面对压力和变动时情绪比较平稳';
+    } else if (/尽责|计划|条理/.test(textForClassify)) {
+      newType = '优势候选';
+      newDim = '能力';
+      statement = '做事有计划、讲条理且稳妥落地';
+    }
+
     const newClue = await createClueTool(db, userId, {
-      statement: isEnergy ? '独处时更容易恢复能量' : `喜欢接触新想法与新做法`,
-      type: isEnergy ? '能量来源' : '优势候选',
-      dimension: isEnergy ? '能量' : '性格',
+      statement: statement.slice(0, 38),
+      type: newType,
+      dimension: newDim,
       createdBy: '测评解读',
     });
     await addEvidenceTool(db, userId, {
@@ -952,4 +1197,217 @@ export async function disposeAssessmentRawFileTool(
   }
 
   return { deleted: input.deleteFile };
+}
+
+// ==================== 站内内置测评（通用量表引擎：启动 / 草稿续答 / 质检提交） ====================
+
+export async function startOrResumeBuiltinAssessmentTool(
+  db: SupabaseClient,
+  userId: string,
+  input: { scaleId: string; forceNew?: boolean },
+): Promise<{
+  assessment: AssessmentRecord;
+  scale: ScaleClientPayload;
+  resumed: boolean;
+}> {
+  await assertNotPausedBySafety(db, userId);
+
+  const scale = getScaleById(input.scaleId);
+  const clientScale = getScaleClientPayload(input.scaleId);
+  if (!scale || !clientScale) {
+    throw new Error(`未找到对应的内置量表：${input.scaleId}`);
+  }
+
+  if (!input.forceNew) {
+    const { data: existing } = await db
+      .from('assessments')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('scale_id', scale.id)
+      .eq('parse_status', 'in_progress')
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (existing) {
+      return {
+        assessment: existing as AssessmentRecord,
+        scale: clientScale,
+        resumed: true,
+      };
+    }
+  }
+
+  const now = new Date().toISOString();
+  const { data, error } = await db
+    .from('assessments')
+    .insert({
+      user_id: userId,
+      instrument: scale.instrument,
+      instrument_confirmed: true,
+      source_mode: 'builtin',
+      scale_id: scale.id,
+      draft_answers: {},
+      current_page: 0,
+      started_at: now,
+      file_name: scale.title,
+      scores: [],
+      comparisons: [],
+      skipped_items: [],
+      counts_as_evidence: scale.countsAsEvidence,
+      parse_status: 'in_progress',
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) {
+    throw new Error(`创建内置测评失败: ${error?.message || '未知错误'}`);
+  }
+
+  return {
+    assessment: data as AssessmentRecord,
+    scale: clientScale,
+    resumed: false,
+  };
+}
+
+export async function saveBuiltinAssessmentDraftTool(
+  db: SupabaseClient,
+  userId: string,
+  input: {
+    assessmentId: string;
+    answers: Record<string, number | string>;
+    currentPage: number;
+  },
+): Promise<{ assessment: AssessmentRecord }> {
+  await assertNotPausedBySafety(db, userId);
+
+  const { data: row, error } = await db
+    .from('assessments')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('id', input.assessmentId)
+    .single();
+
+  if (error || !row) throw new Error('未找到进行中的测评记录');
+  if (row.parse_status !== 'in_progress') {
+    return { assessment: row as AssessmentRecord };
+  }
+
+  const mergedAnswers = {
+    ...(row.draft_answers || {}),
+    ...(input.answers || {}),
+  };
+
+  const { data: updated, error: uErr } = await db
+    .from('assessments')
+    .update({
+      draft_answers: mergedAnswers,
+      current_page: Math.max(0, Number(input.currentPage || 0)),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId)
+    .eq('id', input.assessmentId)
+    .select('*')
+    .single();
+
+  if (uErr || !updated) throw new Error(`保存作答进度失败: ${uErr?.message || '未知错误'}`);
+
+  return { assessment: updated as AssessmentRecord };
+}
+
+export async function submitBuiltinAssessmentTool(
+  db: SupabaseClient,
+  userId: string,
+  input: {
+    assessmentId: string;
+    answers?: Record<string, number | string>;
+    ignoreQualityWarning?: boolean;
+  },
+): Promise<{
+  needsQualityConfirm: boolean;
+  qualityWarning?: string;
+  qualityReason?: 'straightlining' | 'too_fast';
+  assessment: AssessmentRecord;
+  scores?: ScaleScoreItem[];
+}> {
+  await assertNotPausedBySafety(db, userId);
+
+  const { data: row, error } = await db
+    .from('assessments')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('id', input.assessmentId)
+    .single();
+  if (error || !row) throw new Error('未找到对应的测评记录');
+
+  const scaleId = String(row.scale_id || '');
+  const scale = getScaleById(scaleId);
+  if (!scale) throw new Error(`未找到对应的内置量表定义：${scaleId}`);
+
+  const mergedAnswers: Record<string, number | string> = {
+    ...(row.draft_answers || {}),
+    ...(input.answers || {}),
+  };
+
+  // 先确保全部题目已作答
+  const scores = scoreScaleAnswers(scale, mergedAnswers);
+
+  // 轻量作答质检（仅在用户尚未确认忽略警告时触发）
+  if (!input.ignoreQualityWarning) {
+    const startedMs = row.started_at ? new Date(row.started_at).getTime() : 0;
+    const elapsedSeconds =
+      startedMs > 0 ? Math.max(1, (Date.now() - startedMs) / 1000) : undefined;
+    const qc = runScaleQualityCheck(scale, mergedAnswers, elapsedSeconds);
+    if (!qc.ok) {
+      const { data: savedDraft } = await db
+        .from('assessments')
+        .update({
+          draft_answers: mergedAnswers,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('user_id', userId)
+        .eq('id', input.assessmentId)
+        .select('*')
+        .single();
+      return {
+        needsQualityConfirm: true,
+        qualityWarning: qc.warning,
+        qualityReason: qc.reason,
+        assessment: (savedDraft || row) as AssessmentRecord,
+      };
+    }
+  }
+
+  const state = await getFullWorkspaceState(db, userId);
+  const activeClues = state.clues.filter((c) => c.confidence.level !== '已归档');
+  const comparisons = scale.countsAsEvidence
+    ? await buildAssessmentComparisons(scale.instrument, scores, activeClues, state.stories)
+    : [];
+
+  const { data: updated, error: uErr } = await db
+    .from('assessments')
+    .update({
+      draft_answers: mergedAnswers,
+      scores,
+      comparisons,
+      skipped_items: [],
+      taken_at: new Date().toISOString().slice(0, 10),
+      counts_as_evidence: scale.countsAsEvidence,
+      parse_status: 'completed',
+      parse_error: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('user_id', userId)
+    .eq('id', input.assessmentId)
+    .select('*')
+    .single();
+
+  if (uErr || !updated) throw new Error(`提交测评失败: ${uErr?.message || '未知错误'}`);
+
+  return {
+    needsQualityConfirm: false,
+    assessment: updated as AssessmentRecord,
+    scores,
+  };
 }

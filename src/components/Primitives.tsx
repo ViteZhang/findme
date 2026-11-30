@@ -204,11 +204,15 @@ export function VoiceMicButton({
   );
 }
 
-// P2.4 测评上传面板（拖入文件 PDF/图片 + 粘贴文字双标签）
+// P2.4 测评双轨入口弹窗（站内自测 + 上传文件 PDF/图片 + 粘贴文字）
 export function UploadAssessmentModal({
   open,
   onClose,
   onUpload,
+  onStartBuiltin,
+  builtinScales = [],
+  existingAssessments = [],
+  storyCount = 0,
 }: {
   open: boolean;
   onClose: () => void;
@@ -218,8 +222,23 @@ export function UploadAssessmentModal({
     base64Data?: string;
     pastedText?: string;
   }) => Promise<void>;
+  onStartBuiltin?: (scaleId: string, forceNew?: boolean) => Promise<void>;
+  builtinScales?: Array<{
+    id: string;
+    instrument: string;
+    title: string;
+    subtitle: string;
+    estimatedMinutes: string;
+    totalQuestions: number;
+    totalPages: number;
+    countsAsEvidence: boolean;
+  }>;
+  existingAssessments?: any[];
+  storyCount?: number;
 }) {
-  const [tab, setTab] = useState<'file' | 'paste'>('file');
+  const [tab, setTab] = useState<'builtin' | 'file' | 'paste'>(
+    onStartBuiltin ? 'builtin' : 'file',
+  );
   const [dragOver, setDragOver] = useState(false);
   const [pastedText, setPastedText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -227,6 +246,20 @@ export function UploadAssessmentModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
+
+  const handleStartScale = async (scaleId: string, forceNew?: boolean) => {
+    if (!onStartBuiltin) return;
+    setErrorMsg('');
+    setBusy(true);
+    try {
+      await onStartBuiltin(scaleId, forceNew);
+      onClose();
+    } catch (err: any) {
+      setErrorMsg(err?.message || '启动站内测评失败，请稍后重试');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleFile = async (file: File) => {
     setErrorMsg('');
@@ -278,13 +311,13 @@ export function UploadAssessmentModal({
     <div className="overlay" onClick={onClose}>
       <div className="dlg" style={{ maxWidth: 600 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3>上传测评报告</h3>
+          <h3>测评与解读</h3>
           <button type="button" className="tb" onClick={onClose} aria-label="关闭">
             <X size={16} />
           </button>
         </div>
         <p>
-          测评是一种参考来源，权重是真实经历的一半。上传后我会用大白话翻译，再和你讲过的故事逐条对照
+          测评是一种辅助参考来源，权重是真实经历的一半。可以直接在站内测一份，也可以上传已有报告，我会用大白话翻译后和你讲过的故事逐条对照
         </p>
 
         <div
@@ -295,6 +328,21 @@ export function UploadAssessmentModal({
             marginTop: 20,
           }}
         >
+          {onStartBuiltin && (
+            <button
+              type="button"
+              className="btn-t"
+              style={{
+                height: 36,
+                borderRadius: 0,
+                color: tab === 'builtin' ? 'var(--page-ink)' : 'var(--page-ink-3)',
+                boxShadow: tab === 'builtin' ? 'inset 0 -2px 0 var(--page-ink)' : 'none',
+              }}
+              onClick={() => setTab('builtin')}
+            >
+              站内自测
+            </button>
+          )}
           <button
             type="button"
             className="btn-t"
@@ -323,7 +371,110 @@ export function UploadAssessmentModal({
           </button>
         </div>
 
-        {tab === 'file' ? (
+        {tab === 'builtin' && onStartBuiltin ? (
+          <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {storyCount < 2 && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: 'var(--page-raised)',
+                  fontSize: 13,
+                  lineHeight: '20px',
+                  color: 'var(--page-ink-2)',
+                }}
+              >
+                小提示：建议先聊完 2–3 个真实故事再来测，交叉对账效果更好；不过现在想直接测也可以，测完后我们再一起找故事印证。
+              </div>
+            )}
+
+            {(builtinScales.length > 0
+              ? builtinScales
+              : [
+                  {
+                    id: 'big5_ipip50',
+                    instrument: '大五人格',
+                    title: '大五人格（标准平衡版）',
+                    subtitle: '50 道日常状态题 · 10 页（每页 5 题）· 约 5–7 分钟',
+                    estimatedMinutes: '5–7 分钟',
+                    totalQuestions: 50,
+                    totalPages: 10,
+                    countsAsEvidence: true,
+                  },
+                ]
+            ).map((scale) => {
+              const draft = existingAssessments.find(
+                (a) => a.scale_id === scale.id && a.parse_status === 'in_progress',
+              );
+              const answeredCount = draft?.draft_answers
+                ? Object.keys(draft.draft_answers).length
+                : 0;
+              const completedCount = existingAssessments.filter(
+                (a) => a.scale_id === scale.id && a.parse_status === 'completed',
+              ).length;
+
+              return (
+                <div
+                  key={scale.id}
+                  style={{
+                    border: '1px solid var(--page-line-2)',
+                    borderRadius: 12,
+                    padding: '14px 16px',
+                    background: 'var(--page-surface)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <b style={{ fontWeight: 500, fontSize: 15 }}>{scale.title}</b>
+                    <span className={`tag${scale.countsAsEvidence ? ' ok' : ''}`}>
+                      {scale.countsAsEvidence ? '可计入证据' : '仅启发对话'}
+                    </span>
+                  </div>
+                  <div className="c2" style={{ fontSize: 13 }}>
+                    {scale.subtitle}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
+                    <span className="mono" style={{ fontSize: 12 }}>
+                      {draft
+                        ? `有未完成草稿 · 已答 ${answeredCount} / ${scale.totalQuestions} 题`
+                        : completedCount > 0
+                          ? `已完成 ${completedCount} 次 · 可重测对比变化`
+                          : '随时离开自动保存进度'}
+                    </span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {draft && (
+                        <button
+                          type="button"
+                          className="btn btn-t btn-sm"
+                          disabled={busy}
+                          onClick={() => handleStartScale(scale.id, true)}
+                        >
+                          重新开始
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-p btn-sm"
+                        disabled={busy}
+                        onClick={() => handleStartScale(scale.id, false)}
+                      >
+                        {busy
+                          ? '正在准备…'
+                          : draft
+                            ? '继续上次答题'
+                            : completedCount > 0
+                              ? '再测一次'
+                              : '开始测评'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : tab === 'file' ? (
           <div
             onDragOver={(e) => {
               e.preventDefault();

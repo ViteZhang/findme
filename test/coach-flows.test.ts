@@ -43,11 +43,14 @@ async function createTestDb() {
       if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
     end $$;
   `);
-  const sqlPath = path.resolve(
-    process.cwd(),
-    'supabase/migrations/20261128140000_findme_v05_init.sql',
-  );
-  await pg.exec(fs.readFileSync(sqlPath, 'utf8'));
+  const migrationsDir = path.resolve(process.cwd(), 'supabase/migrations');
+  const sqlFiles = fs
+    .readdirSync(migrationsDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+  for (const file of sqlFiles) {
+    await pg.exec(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
+  }
   const userId = '33333333-3333-4333-8333-333333333333';
   await pg.exec(`insert into auth.users (id) values ('${userId}');`);
   return { pg, db: wrapPgliteAsSupabase(pg), userId };

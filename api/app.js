@@ -129,6 +129,260 @@ async function generateStructuredJson(params) {
   throw lastErr instanceof Error ? lastErr : new Error("\u6A21\u578B\u670D\u52A1\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
 }
 
+// server/scales/big5-ipip50.ts
+var BIG5_IPIP50_SCALE = {
+  id: "big5_ipip50",
+  instrument: "\u5927\u4E94\u4EBA\u683C",
+  title: "\u5927\u4E94\u4EBA\u683C\uFF08\u6807\u51C6\u5E73\u8861\u7248\uFF09",
+  subtitle: "50 \u9053\u65E5\u5E38\u72B6\u6001\u9898 \xB7 10 \u9875\uFF08\u6BCF\u9875 5 \u9898\uFF09\xB7 \u7EA6 5\u20137 \u5206\u949F",
+  introCoachMessage: "\u4E00\u5171 50 \u9053\u65E5\u5E38\u72B6\u6001\u9898\uFF0C\u5206\u6210 10 \u9875\u3001\u6BCF\u9875 5 \u9898\uFF0C\u5927\u6982 5\u20137 \u5206\u949F\uFF0C\u4E2D\u9014\u79BB\u5F00\u4F1A\u81EA\u52A8\u4FDD\u5B58\u3002\u6CA1\u6709\u597D\u574F\u5BF9\u9519\uFF0C\u6309\u4F60\u5E73\u65F6\u6700\u771F\u5B9E\u7684\u72B6\u6001\u9009\u5C31\u884C\uFF1B\u6D4B\u5B8C\u6211\u4EEC\u4E0D\u8D34\u6807\u7B7E\uFF0C\u53EA\u62FF\u6765\u548C\u4F60\u8BB2\u8FC7\u7684\u6545\u4E8B\u5BF9\u5BF9\u8D26\u3002",
+  estimatedMinutes: "5\u20137 \u5206\u949F",
+  questionType: "likert_5",
+  scoringMode: "dimension_score",
+  pageSize: 5,
+  countsAsEvidence: true,
+  options: [
+    { value: 1, label: "\u5F88\u4E0D\u7B26\u5408", shortLabel: "\u5F88\u4E0D\u7B26\u5408" },
+    { value: 2, label: "\u8F83\u4E0D\u7B26\u5408", shortLabel: "\u8F83\u4E0D\u7B26\u5408" },
+    { value: 3, label: "\u8BF4\u4E0D\u597D", shortLabel: "\u8BF4\u4E0D\u597D" },
+    { value: 4, label: "\u8F83\u7B26\u5408", shortLabel: "\u8F83\u7B26\u5408" },
+    { value: 5, label: "\u975E\u5E38\u7B26\u5408", shortLabel: "\u975E\u5E38\u7B26\u5408" }
+  ],
+  dimensions: [
+    {
+      key: "E",
+      name: "\u5916\u5411\u6027",
+      highExp: "\u5728\u4EBA\u7FA4\u4E0E\u4E92\u52A8\u4E2D\u66F4\u6709\u80FD\u91CF\uFF0C\u4E50\u4E8E\u4E3B\u52A8\u8868\u8FBE",
+      midExp: "\u793E\u4EA4\u4E0E\u72EC\u5904\u6BD4\u8F83\u5747\u8861\uFF0C\u89C6\u573A\u666F\u5207\u6362\u72B6\u6001",
+      lowExp: "\u66F4\u591A\u4ECE\u72EC\u5904\u4E0E\u5B89\u9759\u601D\u8003\u4E2D\u6062\u590D\u80FD\u91CF"
+    },
+    {
+      key: "A",
+      name: "\u5B9C\u4EBA\u6027",
+      highExp: "\u770B\u91CD\u5408\u4F5C\u3001\u4F53\u8C05\u4ED6\u4EBA\u611F\u53D7\uFF0C\u5BB9\u6613\u8BA9\u4EBA\u89C9\u5F97\u6E29\u548C\u597D\u76F8\u5904",
+      midExp: "\u5728\u987E\u53CA\u4ED6\u4EBA\u4E0E\u575A\u6301\u5DF1\u89C1\u4E4B\u95F4\u6BD4\u8F83\u5E73\u8861",
+      lowExp: "\u5BF9\u4E8B\u4E0D\u5BF9\u4EBA\uFF0C\u6562\u4E8E\u76F4\u63A5\u8868\u8FBE\u5206\u6B67\u4E0E\u8FB9\u754C"
+    },
+    {
+      key: "C",
+      name: "\u5C3D\u8D23\u6027",
+      highExp: "\u505A\u4E8B\u6709\u8BA1\u5212\u3001\u8BB2\u6761\u7406\uFF0C\u7B54\u5E94\u7684\u4E8B\u901A\u5E38\u4F1A\u7A33\u59A5\u843D\u5730",
+      midExp: "\u8BA1\u5212\u6027\u4E0E\u7075\u6D3B\u5EA6\u9002\u4E2D\uFF0C\u91CD\u8981\u8282\u70B9\u4F1A\u6536\u7D27\u8282\u594F",
+      lowExp: "\u66F4\u504F\u968F\u6027\u7075\u6D3B\uFF0C\u4E0D\u559C\u6B22\u88AB\u7E41\u7410\u7684\u8BA1\u5212\u548C\u7EC6\u5219\u6846\u4F4F"
+    },
+    {
+      key: "ES",
+      name: "\u60C5\u7EEA\u7A33\u5B9A\u6027",
+      highExp: "\u9762\u5BF9\u538B\u529B\u548C\u53D8\u52A8\u65F6\u6BD4\u8F83\u5E73\u7A33\uFF0C\u4E0D\u5BB9\u6613\u88AB\u60C5\u7EEA\u957F\u65F6\u95F4\u7275\u7740\u8D70",
+      midExp: "\u60C5\u7EEA\u8D77\u4F0F\u548C\u591A\u6570\u4EBA\u5DEE\u4E0D\u591A\uFF0C\u538B\u529B\u5927\u65F6\u4F1A\u6CE2\u52A8\u4F46\u80FD\u6162\u6162\u7F13\u8FC7\u6765",
+      lowExp: "\u5BF9\u538B\u529B\u3001\u8BC4\u4EF7\u548C\u73AF\u5883\u53D8\u5316\u66F4\u654F\u611F\uFF0C\u5BB9\u6613\u601D\u8651\u8F83\u591A"
+    },
+    {
+      key: "O",
+      name: "\u5F00\u653E\u6027",
+      highExp: "\u559C\u6B22\u65B0\u60F3\u6CD5\u3001\u65B0\u89C6\u89D2\u548C\u65B0\u505A\u6CD5\uFF0C\u597D\u5947\u5FC3\u6BD4\u8F83\u5F3A",
+      midExp: "\u5BF9\u65B0\u4E8B\u7269\u4E0E\u6210\u719F\u505A\u6CD5\u4FDD\u6301\u5E73\u8861\uFF0C\u65E2\u80FD\u5C1D\u65B0\u4E5F\u770B\u91CD\u5B9E\u7528",
+      lowExp: "\u504F\u597D\u8E0F\u5B9E\u3001\u660E\u786E\u3001\u7ECF\u8FC7\u9A8C\u8BC1\u7684\u505A\u6CD5\uFF0C\u4E0D\u592A\u7231\u7A7A\u60F3"
+    }
+  ],
+  questions: [
+    // 第 1 页（1–5）
+    { id: "b5_01", order: 1, dimension: "E", reverse: false, text: "\u5728\u805A\u4F1A\u6216\u70ED\u95F9\u7684\u573A\u5408\u91CC\uFF0C\u6211\u5E38\u5E38\u662F\u5E26\u52A8\u6C14\u6C1B\u7684\u90A3\u4E2A\u4EBA" },
+    { id: "b5_02", order: 2, dimension: "A", reverse: true, text: "\u6211\u5E73\u65F6\u4E0D\u592A\u628A\u522B\u4EBA\u7684\u4E8B\u653E\u5728\u5FC3\u4E0A" },
+    { id: "b5_03", order: 3, dimension: "C", reverse: false, text: "\u505A\u4E8B\u4E4B\u524D\uFF0C\u6211\u4E60\u60EF\u63D0\u524D\u505A\u597D\u51C6\u5907" },
+    { id: "b5_04", order: 4, dimension: "ES", reverse: true, text: "\u6211\u5F88\u5BB9\u6613\u56E0\u4E3A\u538B\u529B\u800C\u611F\u5230\u7D27\u7EF7\u6216\u7126\u8651" },
+    { id: "b5_05", order: 5, dimension: "O", reverse: false, text: "\u6211\u7684\u8868\u8FBE\u548C\u8BCD\u6C47\u6BD4\u8F83\u4E30\u5BCC\uFF0C\u559C\u6B22\u7422\u78E8\u600E\u4E48\u628A\u60F3\u6CD5\u8BF4\u900F" },
+    // 第 2 页（6–10）
+    { id: "b5_06", order: 6, dimension: "E", reverse: true, text: "\u5728\u591A\u6570\u573A\u5408\u91CC\uFF0C\u6211\u8BDD\u4E0D\u7B97\u591A" },
+    { id: "b5_07", order: 7, dimension: "A", reverse: false, text: "\u6211\u5BF9\u8EAB\u8FB9\u7684\u4EBA\u548C\u4ED6\u4EEC\u7684\u6545\u4E8B\u633A\u611F\u5174\u8DA3" },
+    { id: "b5_08", order: 8, dimension: "C", reverse: true, text: "\u6211\u7ECF\u5E38\u968F\u624B\u628A\u4E1C\u897F\u4E71\u653E\uFF0C\u4E0D\u592A\u987E\u5F97\u4E0A\u6536\u62FE" },
+    { id: "b5_09", order: 9, dimension: "ES", reverse: false, text: "\u5927\u591A\u6570\u65F6\u5019\uFF0C\u6211\u7684\u72B6\u6001\u90FD\u6BD4\u8F83\u653E\u677E\u3001\u5E73\u7A33" },
+    { id: "b5_10", order: 10, dimension: "O", reverse: true, text: "\u6211\u5BF9\u62BD\u8C61\u7684\u6982\u5FF5\u6216\u7406\u8BBA\u4E0D\u592A\u5BB9\u6613\u63D0\u5F97\u8D77\u5174\u8DA3" },
+    // 第 3 页（11–15）
+    { id: "b5_11", order: 11, dimension: "E", reverse: false, text: "\u548C\u4E00\u7FA4\u4EBA\u5F85\u5728\u4E00\u8D77\u65F6\uFF0C\u6211\u89C9\u5F97\u633A\u81EA\u5728\u7684" },
+    { id: "b5_12", order: 12, dimension: "A", reverse: true, text: "\u6709\u65F6\u5019\u6211\u8BF4\u8BDD\u592A\u76F4\uFF0C\u5BB9\u6613\u65E0\u610F\u95F4\u523A\u5230\u522B\u4EBA" },
+    { id: "b5_13", order: 13, dimension: "C", reverse: false, text: "\u6211\u505A\u4E8B\u6BD4\u8F83\u7559\u610F\u7EC6\u8282\uFF0C\u4E0D\u5BB9\u6613\u6F0F\u6389\u5173\u952E\u70B9" },
+    { id: "b5_14", order: 14, dimension: "ES", reverse: true, text: "\u6211\u5E38\u5E38\u4F1A\u63D0\u524D\u62C5\u5FC3\u5F88\u591A\u53EF\u80FD\u51FA\u5C94\u5B50\u7684\u4E8B" },
+    { id: "b5_15", order: 15, dimension: "O", reverse: false, text: "\u6211\u7684\u60F3\u8C61\u529B\u6BD4\u8F83\u6D3B\u8DC3\uFF0C\u8111\u5B50\u91CC\u5E38\u5192\u51FA\u5404\u79CD\u753B\u9762\u6216\u70B9\u5B50" },
+    // 第 4 页（16–20）
+    { id: "b5_16", order: 16, dimension: "E", reverse: true, text: "\u5728\u56E2\u961F\u6216\u7FA4\u4F53\u91CC\uFF0C\u6211\u66F4\u4E60\u60EF\u9000\u5728\u540E\u9762\uFF0C\u4E0D\u592A\u7231\u62A2\u98CE\u5934" },
+    { id: "b5_17", order: 17, dimension: "A", reverse: false, text: "\u522B\u4EBA\u96BE\u8FC7\u6216\u9047\u5230\u96BE\u5904\u65F6\uFF0C\u6211\u5F88\u5BB9\u6613\u611F\u540C\u8EAB\u53D7" },
+    { id: "b5_18", order: 18, dimension: "C", reverse: true, text: "\u4E8B\u60C5\u4E00\u591A\uFF0C\u6211\u5BB9\u6613\u628A\u8282\u594F\u548C\u684C\u9762\u90FD\u641E\u5F97\u6709\u70B9\u4E71" },
+    { id: "b5_19", order: 19, dimension: "ES", reverse: false, text: "\u6211\u5F88\u5C11\u9677\u5165\u957F\u65F6\u95F4\u7684\u4F4E\u843D\u6216\u6CAE\u4E27" },
+    { id: "b5_20", order: 20, dimension: "O", reverse: true, text: "\u6211\u4E0D\u600E\u4E48\u5BF9\u5929\u9A6C\u884C\u7A7A\u7684\u62BD\u8C61\u8BDD\u9898\u611F\u5174\u8DA3" },
+    // 第 5 页（21–25）
+    { id: "b5_21", order: 21, dimension: "E", reverse: false, text: "\u6211\u5E38\u5E38\u4F1A\u4E3B\u52A8\u5F00\u542F\u8BDD\u9898\uFF0C\u5148\u548C\u522B\u4EBA\u804A\u8D77\u6765" },
+    { id: "b5_22", order: 22, dimension: "A", reverse: true, text: "\u5982\u679C\u4E0D\u662F\u5206\u5185\u7684\u4E8B\uFF0C\u6211\u4E0D\u592A\u5173\u5FC3\u522B\u4EBA\u7684\u9EBB\u70E6" },
+    { id: "b5_23", order: 23, dimension: "C", reverse: false, text: "\u624B\u5934\u6709\u5F85\u529E\u6216\u7410\u4E8B\u65F6\uFF0C\u6211\u503E\u5411\u4E8E\u5C3D\u5FEB\u5904\u7406\u6389\uFF0C\u4E0D\u62D6\u7740" },
+    { id: "b5_24", order: 24, dimension: "ES", reverse: true, text: "\u4E00\u70B9\u7A81\u53D1\u72B6\u51B5\u6216\u5C0F\u63D2\u66F2\uFF0C\u5C31\u5BB9\u6613\u8BA9\u6211\u5FC3\u70E6\u610F\u4E71" },
+    { id: "b5_25", order: 25, dimension: "O", reverse: false, text: "\u9762\u5BF9\u95EE\u9898\u65F6\uFF0C\u6211\u7ECF\u5E38\u80FD\u60F3\u51FA\u633A\u4E0D\u9519\u7684\u65B0\u70B9\u5B50" },
+    // 第 6 页（26–30）
+    { id: "b5_26", order: 26, dimension: "E", reverse: true, text: "\u5F88\u591A\u65F6\u5019\u6211\u89C9\u5F97\u6CA1\u4EC0\u4E48\u975E\u8BF4\u4E0D\u53EF\u7684\u8BDD\uFF0C\u5B81\u613F\u5B89\u9759\u542C\u7740" },
+    { id: "b5_27", order: 27, dimension: "A", reverse: false, text: "\u6211\u5FC3\u633A\u8F6F\u7684\uFF0C\u4E0D\u592A\u5FCD\u5FC3\u5BF9\u522B\u4EBA\u592A\u82DB\u523B" },
+    { id: "b5_28", order: 28, dimension: "C", reverse: true, text: "\u7528\u5B8C\u4E1C\u897F\u540E\uFF0C\u6211\u5E38\u5E38\u5FD8\u8BB0\u653E\u56DE\u539F\u6765\u7684\u5730\u65B9" },
+    { id: "b5_29", order: 29, dimension: "ES", reverse: true, text: "\u9047\u5230\u4E0D\u987A\u5FC3\u7684\u4E8B\uFF0C\u6211\u5FC3\u91CC\u5F88\u5BB9\u6613\u5192\u706B\u6216\u70E6\u8E81" },
+    { id: "b5_30", order: 30, dimension: "O", reverse: true, text: "\u6BD4\u8D77\u5929\u9A6C\u884C\u7A7A\u5730\u60F3\u8C61\uFF0C\u6211\u66F4\u770B\u91CD\u773C\u524D\u7684\u73B0\u5B9E\u60C5\u51B5" },
+    // 第 7 页（31–35）
+    { id: "b5_31", order: 31, dimension: "E", reverse: false, text: "\u5728\u805A\u4F1A\u6216\u793E\u4EA4\u6D3B\u52A8\u91CC\uFF0C\u6211\u80FD\u548C\u5F88\u591A\u4E0D\u540C\u7684\u4EBA\u804A\u5F97\u6765" },
+    { id: "b5_32", order: 32, dimension: "A", reverse: true, text: "\u5176\u5B9E\u6211\u5E73\u65F6\u5BF9\u522B\u4EBA\u8FC7\u5F97\u600E\u4E48\u6837\u5E76\u4E0D\u662F\u5F88\u611F\u5174\u8DA3" },
+    { id: "b5_33", order: 33, dimension: "C", reverse: false, text: "\u6211\u559C\u6B22\u751F\u6D3B\u548C\u5DE5\u4F5C\u6709\u79E9\u5E8F\u3001\u6709\u6761\u7406" },
+    { id: "b5_34", order: 34, dimension: "ES", reverse: true, text: "\u6211\u7684\u60C5\u7EEA\u8D77\u4F0F\u6709\u65F6\u633A\u5927\u7684\uFF0C\u4E00\u4F1A\u513F\u597D\u4E00\u4F1A\u513F\u4F4E\u843D" },
+    { id: "b5_35", order: 35, dimension: "O", reverse: false, text: "\u63A5\u89E6\u65B0\u6982\u5FF5\u6216\u65B0\u9886\u57DF\u65F6\uFF0C\u6211\u901A\u5E38\u7406\u89E3\u5F97\u6BD4\u8F83\u5FEB" },
+    // 第 8 页（36–40）
+    { id: "b5_36", order: 36, dimension: "E", reverse: true, text: "\u6211\u4E0D\u592A\u559C\u6B22\u6210\u4E3A\u5168\u573A\u6CE8\u76EE\u7684\u7126\u70B9" },
+    { id: "b5_37", order: 37, dimension: "A", reverse: false, text: "\u670B\u53CB\u6216\u540C\u4E8B\u9700\u8981\u5E2E\u5FD9\u65F6\uFF0C\u6211\u613F\u610F\u4E13\u95E8\u817E\u51FA\u65F6\u95F4\u7167\u987E\u5BF9\u65B9" },
+    { id: "b5_38", order: 38, dimension: "C", reverse: true, text: "\u9047\u5230\u67AF\u71E5\u7684\u4F8B\u884C\u4EFB\u52A1\u65F6\uFF0C\u6211\u6709\u65F6\u4F1A\u60F3\u529E\u6CD5\u7ED5\u5F00\u6216\u62D6\u5EF6" },
+    { id: "b5_39", order: 39, dimension: "ES", reverse: true, text: "\u6211\u9694\u4E09\u5C94\u4E94\u5C31\u4F1A\u89C9\u5F97\u5FC3\u60C5\u83AB\u540D\u5176\u5999\u5730\u6C89\u4E0B\u6765" },
+    { id: "b5_40", order: 40, dimension: "O", reverse: false, text: "\u6211\u559C\u6B22\u7528\u51C6\u786E\u3001\u6709\u5C42\u6B21\u7684\u8BED\u8A00\u6765\u8868\u8FBE\u590D\u6742\u60F3\u6CD5" },
+    // 第 9 页（41–45）
+    { id: "b5_41", order: 41, dimension: "E", reverse: false, text: "\u88AB\u5927\u5BB6\u56F4\u7740\u770B\u6216\u7AD9\u5230\u53F0\u524D\u65F6\uFF0C\u6211\u5E76\u4E0D\u4F1A\u89C9\u5F97\u522B\u626D" },
+    { id: "b5_42", order: 42, dimension: "A", reverse: false, text: "\u6211\u80FD\u654F\u9510\u5730\u5BDF\u89C9\u5230\u522B\u4EBA\u5F53\u4E0B\u771F\u5B9E\u7684\u60C5\u7EEA\u53D8\u5316" },
+    { id: "b5_43", order: 43, dimension: "C", reverse: false, text: "\u6211\u4F1A\u7ED9\u81EA\u5DF1\u5217\u8BA1\u5212\u6216\u65E5\u7A0B\uFF0C\u5E76\u5C3D\u91CF\u6309\u8282\u594F\u63A8\u8FDB" },
+    { id: "b5_44", order: 44, dimension: "ES", reverse: true, text: "\u5C0F\u4E8B\u5806\u79EF\u8D77\u6765\u65F6\uFF0C\u6211\u6BD4\u8F83\u5BB9\u6613\u88AB\u6FC0\u6012\u6216\u5931\u53BB\u8010\u5FC3" },
+    { id: "b5_45", order: 45, dimension: "O", reverse: false, text: "\u6211\u5E73\u65F6\u4F1A\u4E13\u95E8\u82B1\u65F6\u95F4\u53BB\u601D\u8003\u3001\u590D\u76D8\u548C\u7422\u78E8\u4E8B\u60C5\u80CC\u540E\u7684\u89C4\u5F8B" },
+    // 第 10 页（46–50）
+    { id: "b5_46", order: 46, dimension: "E", reverse: true, text: "\u9762\u5BF9\u4E0D\u719F\u7684\u964C\u751F\u4EBA\u65F6\uFF0C\u6211\u901A\u5E38\u4F1A\u6BD4\u8F83\u5B89\u9759\u3001\u6162\u70ED" },
+    { id: "b5_47", order: 47, dimension: "A", reverse: false, text: "\u548C\u6211\u76F8\u5904\u65F6\uFF0C\u522B\u4EBA\u901A\u5E38\u5BB9\u6613\u653E\u677E\u4E0B\u6765\u3001\u89C9\u5F97\u81EA\u5728" },
+    { id: "b5_48", order: 48, dimension: "C", reverse: false, text: "\u4EA4\u7ED9\u6211\u7684\u5DE5\u4F5C\uFF0C\u6211\u8981\u6C42\u81EA\u5DF1\u505A\u5F97\u7EC6\u81F4\u3001\u7ECF\u5F97\u8D77\u68C0\u9A8C" },
+    { id: "b5_49", order: 49, dimension: "ES", reverse: true, text: "\u6211\u7ECF\u5E38\u4F1A\u89C9\u5F97\u83AB\u540D\u70E6\u95F7\u3001\u5FC3\u91CC\u4E0D\u592A\u8E0F\u5B9E" },
+    { id: "b5_50", order: 50, dimension: "O", reverse: false, text: "\u6211\u8111\u5B50\u91CC\u7ECF\u5E38\u5192\u51FA\u5404\u79CD\u65B0\u70B9\u5B50\uFF0C\u603B\u60F3\u8BD5\u8BD5\u4E0D\u4E00\u6837\u7684\u505A\u6CD5" }
+  ]
+};
+
+// server/scales/registry.ts
+var BUILTIN_SCALES_LIST = [
+  BIG5_IPIP50_SCALE
+  // 后续接入团队自研优化版量表（替代 VIA / 盖洛普 / MBTI）时直接在此注册
+];
+var SCALE_MAP = new Map(
+  BUILTIN_SCALES_LIST.map((s) => [s.id, s])
+);
+function getScaleById(scaleId) {
+  return SCALE_MAP.get(scaleId) || null;
+}
+function listBuiltinScaleSummaries() {
+  return BUILTIN_SCALES_LIST.map((s) => ({
+    id: s.id,
+    instrument: s.instrument,
+    title: s.title,
+    subtitle: s.subtitle,
+    introCoachMessage: s.introCoachMessage,
+    estimatedMinutes: s.estimatedMinutes,
+    questionType: s.questionType,
+    scoringMode: s.scoringMode,
+    pageSize: s.pageSize,
+    totalQuestions: s.questions.length,
+    totalPages: Math.ceil(s.questions.length / s.pageSize),
+    countsAsEvidence: s.countsAsEvidence,
+    options: s.options
+  }));
+}
+function getScaleClientPayload(scaleId) {
+  const s = getScaleById(scaleId);
+  if (!s) return null;
+  return {
+    id: s.id,
+    instrument: s.instrument,
+    title: s.title,
+    subtitle: s.subtitle,
+    introCoachMessage: s.introCoachMessage,
+    estimatedMinutes: s.estimatedMinutes,
+    questionType: s.questionType,
+    scoringMode: s.scoringMode,
+    pageSize: s.pageSize,
+    totalQuestions: s.questions.length,
+    totalPages: Math.ceil(s.questions.length / s.pageSize),
+    countsAsEvidence: s.countsAsEvidence,
+    options: s.options,
+    questions: s.questions.map((q) => ({
+      id: q.id,
+      order: q.order,
+      text: q.text,
+      ...q.optionA ? { optionA: q.optionA } : {},
+      ...q.optionB ? { optionB: q.optionB } : {}
+    }))
+  };
+}
+function runScaleQualityCheck(scale, answers, elapsedSeconds) {
+  const total = scale.questions.length;
+  if (total === 0) return { ok: true };
+  const minReasonableSeconds = Math.max(15, Math.floor(total * 0.5));
+  if (typeof elapsedSeconds === "number" && elapsedSeconds > 0 && elapsedSeconds < minReasonableSeconds) {
+    return {
+      ok: false,
+      reason: "too_fast",
+      warning: `\u4F60\u53EA\u7528\u4E86\u7EA6 ${Math.round(elapsedSeconds)} \u79D2\u5C31\u7B54\u5B8C\u4E86 ${total} \u9898\uFF0C\u53EF\u80FD\u4F1A\u5F71\u54CD\u51C6\u786E\u5EA6\u3002\u8981\u68C0\u67E5\u5FAE\u8C03\u4E00\u4E0B\uFF0C\u8FD8\u662F\u76F4\u63A5\u6309\u5F53\u524D\u7ED3\u679C\u751F\u6210\u89E3\u8BFB\uFF1F`
+    };
+  }
+  if (scale.questionType === "likert_5") {
+    const freq = /* @__PURE__ */ new Map();
+    for (const q of scale.questions) {
+      const v = answers[q.id];
+      if (v !== void 0 && v !== null) {
+        const key = String(v);
+        freq.set(key, (freq.get(key) || 0) + 1);
+      }
+    }
+    let maxVal = "";
+    let maxCount = 0;
+    for (const [k, cnt] of freq.entries()) {
+      if (cnt > maxCount) {
+        maxCount = cnt;
+        maxVal = k;
+      }
+    }
+    if (maxCount / total > 0.8) {
+      const optLabel = scale.options.find((o) => String(o.value) === maxVal)?.label || maxVal;
+      return {
+        ok: false,
+        reason: "straightlining",
+        warning: `\u6709\u8D85\u8FC7\u516B\u6210\u7684\u9898\u76EE\u90FD\u9009\u4E86\u300C${optLabel}\u300D\uFF0C\u8FD9\u6837\u5404\u7EF4\u5EA6\u53EF\u80FD\u62C9\u4E0D\u5F00\u533A\u5206\u5EA6\u3002\u8981\u7FFB\u56DE\u53BB\u5FAE\u8C03\u51E0\u9875\uFF0C\u8FD8\u662F\u76F4\u63A5\u6309\u5F53\u524D\u9009\u62E9\u751F\u6210\u89E3\u8BFB\uFF1F`
+      };
+    }
+  }
+  return { ok: true };
+}
+function scoreScaleAnswers(scale, answers) {
+  const missing = scale.questions.filter(
+    (q) => answers[q.id] === void 0 || answers[q.id] === null || answers[q.id] === ""
+  );
+  if (missing.length > 0) {
+    throw new Error(`\u8FD8\u6709 ${missing.length} \u9053\u9898\u672A\u4F5C\u7B54\uFF0C\u8BF7\u5B8C\u6210\u5168\u90E8\u9898\u76EE\u540E\u518D\u63D0\u4EA4`);
+  }
+  if (scale.scoringMode === "dimension_score" && scale.questionType === "likert_5") {
+    const maxOpt = Math.max(...scale.options.map((o) => Number(o.value)));
+    const minOpt = Math.min(...scale.options.map((o) => Number(o.value)));
+    const reverseBase = maxOpt + minOpt;
+    return scale.dimensions.map((dim) => {
+      const items = scale.questions.filter((q) => q.dimension === dim.key);
+      let sum = 0;
+      for (const item of items) {
+        const raw = Number(answers[item.id]);
+        if (Number.isNaN(raw) || raw < minOpt || raw > maxOpt) {
+          throw new Error(`\u9898\u76EE ${item.order} \u7684\u4F5C\u7B54\u503C\u65E0\u6548`);
+        }
+        sum += item.reverse ? reverseBase - raw : raw;
+      }
+      const minSum = items.length * minOpt;
+      const maxSum = items.length * maxOpt;
+      const pct = maxSum > minSum ? Math.round((sum - minSum) / (maxSum - minSum) * 100) : 50;
+      const clamped = Math.min(99, Math.max(1, pct));
+      const highT = dim.highThreshold ?? 65;
+      const lowT = dim.lowThreshold ?? 38;
+      const level = clamped >= highT ? "\u504F\u9AD8" : clamped <= lowT ? "\u504F\u4F4E" : "\u5747\u8861";
+      const explanation = level === "\u504F\u9AD8" ? dim.highExp : level === "\u504F\u4F4E" ? dim.lowExp : dim.midExp;
+      return {
+        dimension: dim.name,
+        score: clamped,
+        explanation,
+        level,
+        rawMean: Number((sum / Math.max(1, items.length)).toFixed(2))
+      };
+    });
+  }
+  throw new Error(`\u6682\u672A\u5B9E\u73B0\u7684\u8BA1\u5206\u6A21\u5F0F: ${scale.scoringMode}`);
+}
+
 // server/store.ts
 import { createClient } from "@supabase/supabase-js";
 
@@ -2091,6 +2345,230 @@ function heuristicParseAssessmentText(rawText) {
   }
   return null;
 }
+function buildRuleBasedComparisons(scores, activeClues, stories) {
+  const comparisons = [];
+  const structClue = activeClues.find((c) => /(梳理|结构|计划|条理|流程|靠谱)/.test(c.statement));
+  const leadStory = stories.find(
+    (s) => /(负责人|统筹|组织|牵头|200\s*人|大型)/.test(`${s.title} ${s.star.task} ${s.star.action}`)
+  );
+  const empathyClue = activeClues.find((c) => /(共情|体谅|照顾|倾听|合作|温和)/.test(c.statement));
+  const calmClue = activeClues.find((c) => /(冷静|平稳|稳住|抗压|淡定)/.test(c.statement));
+  for (const sc of scores) {
+    const numScore = typeof sc.score === "number" ? sc.score : Number(sc.score);
+    if (/尽责|计划|条理|审慎|统筹|责任/.test(sc.dimension) && (isNaN(numScore) || numScore >= 65)) {
+      if (structClue) {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: "\u543B\u5408",
+          dimension: `${sc.dimension} \u9AD8`,
+          title: `${sc.dimension} \u9AD8 \u2194 \u5DF2\u6709\u7ECF\u5386`,
+          description: `\u4F60\u7684${sc.dimension}\u5F88\u9AD8\uFF08${sc.score}\uFF09\uFF0C\u8FD9\u548C\u4F60\u4E4B\u524D\u5728\u6DF7\u4E71\u4E2D\u628A\u4E8B\u60C5\u7406\u6E05\u695A\u7684\u7ECF\u5386\u4E00\u81F4\u3002\u4F60\u89C9\u5F97\u51C6\u5417\uFF1F`,
+          target_clue_id: structClue.id,
+          status: "pending"
+        });
+      } else {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: "\u65B0\u53D1\u73B0",
+          dimension: `${sc.dimension} \u9AD8`,
+          title: `${sc.dimension} \u7A81\u51FA`,
+          description: `\u6D4B\u8BC4\u663E\u793A\u4F60\u505A\u4E8B\u5F88\u6709\u8BA1\u5212\u3001\u9760\u8C31\uFF08${sc.score}\uFF09\uFF0C\u6211\u4EEC\u8FD8\u6CA1\u804A\u5230\u76F8\u5173\u7684\u4E8B\u3002\u4F60\u6709\u7C7B\u4F3C\u7684\u7ECF\u5386\u5417\uFF1F`,
+          status: "pending"
+        });
+      }
+    } else if (/外向/.test(sc.dimension) && !isNaN(numScore) && numScore <= 40) {
+      if (leadStory) {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: "\u503C\u5F97\u804A\u804A",
+          dimension: "\u5916\u5411\u6027 \u504F\u4F4E",
+          title: `\u5916\u5411\u6027 \u504F\u4F4E \u2194 ${leadStory.title}`,
+          description: `\u6D4B\u8BC4\u8BF4\u4F60\u66F4\u591A\u4ECE\u72EC\u5904\u4E2D\u6062\u590D\u80FD\u91CF\uFF08${sc.score}\uFF09\uFF0C\u4F46\u4F60\u8BB2\u8FC7\u300C${leadStory.title}\u300D\u91CC\u62C5\u7EB2\u7EDF\u7B79\u7684\u7ECF\u5386\u3002\u4F60\u600E\u4E48\u770B\u8FD9\u4E00\u70B9\uFF1F`,
+          status: "pending"
+        });
+      }
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: "\u65B0\u53D1\u73B0",
+        dimension: "\u5916\u5411\u6027 \u504F\u4F4E",
+        title: "\u72EC\u5904\u6062\u590D\u80FD\u91CF",
+        description: "\u6D4B\u8BC4\u663E\u793A\u4F60\u66F4\u4E60\u60EF\u901A\u8FC7\u72EC\u5904\u6765\u6062\u590D\u80FD\u91CF\u3002\u5E73\u65F6\u5FD9\u5B8C\u4E00\u9635\u540E\uFF0C\u4F60\u4E5F\u662F\u8FD9\u6837\u5145\u7535\u7684\u5417\uFF1F",
+        status: "pending"
+      });
+    } else if (/外向/.test(sc.dimension) && !isNaN(numScore) && numScore >= 65) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: "\u65B0\u53D1\u73B0",
+        dimension: "\u5916\u5411\u6027 \u8F83\u9AD8",
+        title: "\u5728\u4E92\u52A8\u4E0E\u4EBA\u7FA4\u4E2D\u66F4\u6709\u80FD\u91CF",
+        description: `\u6D4B\u8BC4\u663E\u793A\u4F60\u5728\u4E0E\u4EBA\u4E92\u52A8\u3001\u8868\u8FBE\u65F6\u66F4\u6709\u6D3B\u529B\uFF08${sc.score}\uFF09\u3002\u5E73\u65F6\u548C\u522B\u4EBA\u4E00\u8D77\u505A\u4E8B\u4F1A\u8BA9\u4F60\u5145\u7535\u5417\uFF1F`,
+        status: "pending"
+      });
+    } else if (/开放|好奇|创造|学习|新想法/.test(sc.dimension) && (isNaN(numScore) || numScore >= 65)) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: "\u65B0\u53D1\u73B0",
+        dimension: `${sc.dimension} \u8F83\u9AD8`,
+        title: `${sc.dimension} \u8F83\u9AD8`,
+        description: `\u6D4B\u8BC4\u8BF4\u4F60${sc.explanation}\uFF08${sc.score}\uFF09\uFF0C\u6211\u4EEC\u4E4B\u524D\u8FD8\u6CA1\u804A\u5230\u8FD9\u5757\u3002\u4F60\u89C9\u5F97\u50CF\u81EA\u5DF1\u5417\uFF1F`,
+        status: "pending"
+      });
+    } else if (/宜人/.test(sc.dimension) && !isNaN(numScore) && numScore >= 65) {
+      if (empathyClue) {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: "\u543B\u5408",
+          dimension: "\u5B9C\u4EBA\u6027 \u8F83\u9AD8",
+          title: `\u5B9C\u4EBA\u6027 \u8F83\u9AD8 \u2194 ${empathyClue.statement.slice(0, 14)}`,
+          description: `\u4F60\u7684\u5B9C\u4EBA\u6027\u504F\u9AD8\uFF08${sc.score}\uFF09\uFF0C\u8FD9\u548C\u4F60\u5E73\u65F6\u4F53\u8C05\u4ED6\u4EBA\u3001\u770B\u91CD\u5408\u4F5C\u7684\u72B6\u6001\u633A\u4E00\u81F4\u3002\u4F60\u89C9\u5F97\u51C6\u5417\uFF1F`,
+          target_clue_id: empathyClue.id,
+          status: "pending"
+        });
+      } else {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: "\u65B0\u53D1\u73B0",
+          dimension: "\u5B9C\u4EBA\u6027 \u8F83\u9AD8",
+          title: "\u770B\u91CD\u5408\u4F5C\u4E0E\u4F53\u8C05\u4ED6\u4EBA",
+          description: `\u6D4B\u8BC4\u663E\u793A\u4F60\u6BD4\u8F83\u4F53\u8C05\u4ED6\u4EBA\u611F\u53D7\u3001\u770B\u91CD\u5408\u4F5C\uFF08${sc.score}\uFF09\u3002\u5728\u56E2\u961F\u91CC\u4F60\u5E38\u626E\u6F14\u8BA9\u5927\u5BB6\u5B89\u5FC3\u7684\u89D2\u8272\u5417\uFF1F`,
+          status: "pending"
+        });
+      }
+    } else if (/宜人/.test(sc.dimension) && !isNaN(numScore) && numScore <= 38) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: "\u65B0\u53D1\u73B0",
+        dimension: "\u5B9C\u4EBA\u6027 \u504F\u4F4E",
+        title: "\u5BF9\u4E8B\u4E0D\u5BF9\u4EBA\u3001\u6562\u4E8E\u76F4\u8BF4\u5206\u6B67",
+        description: `\u6D4B\u8BC4\u663E\u793A\u4F60\u66F4\u504F\u5411\u76F4\u63A5\u8868\u8FBE\u771F\u5B9E\u7ACB\u573A\uFF0C\u4E0D\u592A\u4F1A\u4E3A\u4E86\u8FCE\u5408\u800C\u59A5\u534F\uFF08${sc.score}\uFF09\u3002\u8FD9\u50CF\u5E73\u65F6\u7684\u4F60\u5417\uFF1F`,
+        status: "pending"
+      });
+    } else if (/情绪稳定/.test(sc.dimension) && !isNaN(numScore) && numScore >= 65) {
+      if (calmClue) {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: "\u543B\u5408",
+          dimension: "\u60C5\u7EEA\u7A33\u5B9A\u6027 \u8F83\u9AD8",
+          title: `\u60C5\u7EEA\u7A33\u5B9A\u6027 \u8F83\u9AD8 \u2194 \u5DF2\u6709\u7ECF\u5386`,
+          description: `\u6D4B\u8BC4\u663E\u793A\u4F60\u5728\u538B\u529B\u4E0B\u6BD4\u8F83\u5E73\u7A33\uFF08${sc.score}\uFF09\uFF0C\u548C\u4F60\u4E4B\u524D\u4E34\u573A\u7A33\u4F4F\u5C40\u9762\u7684\u7ECF\u5386\u76F8\u547C\u5E94\u3002\u4F60\u89C9\u5F97\u51C6\u5417\uFF1F`,
+          target_clue_id: calmClue.id,
+          status: "pending"
+        });
+      } else {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: "\u65B0\u53D1\u73B0",
+          dimension: "\u60C5\u7EEA\u7A33\u5B9A\u6027 \u8F83\u9AD8",
+          title: "\u9762\u5BF9\u538B\u529B\u6BD4\u8F83\u5E73\u7A33",
+          description: `\u6D4B\u8BC4\u663E\u793A\u4F60\u9762\u5BF9\u53D8\u52A8\u6216\u538B\u529B\u65F6\u60C5\u7EEA\u6BD4\u8F83\u7A33\uFF08${sc.score}\uFF09\u3002\u5E73\u65F6\u9047\u5230\u7A81\u53D1\u72B6\u51B5\u4F60\u4E5F\u662F\u8FD9\u6837\u5417\uFF1F`,
+          status: "pending"
+        });
+      }
+    } else if (/情绪稳定/.test(sc.dimension) && !isNaN(numScore) && numScore <= 38) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: "\u65B0\u53D1\u73B0",
+        dimension: "\u60C5\u7EEA\u7A33\u5B9A\u6027 \u504F\u4F4E",
+        title: "\u5BF9\u538B\u529B\u548C\u73AF\u5883\u53D8\u5316\u66F4\u654F\u611F",
+        description: `\u6D4B\u8BC4\u663E\u793A\u4F60\u5BF9\u538B\u529B\u548C\u5468\u56F4\u53D8\u5316\u611F\u77E5\u5F97\u6BD4\u8F83\u654F\u9510\uFF0C\u5BB9\u6613\u60F3\u5F97\u591A\uFF08${sc.score}\uFF09\u3002\u8FD9\u7B26\u5408\u4F60\u8FD1\u671F\u7684\u771F\u5B9E\u611F\u53D7\u5417\uFF1F`,
+        status: "pending"
+      });
+    }
+  }
+  if (comparisons.length === 0 && scores.length > 0) {
+    const sorted = [...scores].sort((a, b) => {
+      const na = typeof a.score === "number" ? Math.abs(a.score - 50) : 20;
+      const nb = typeof b.score === "number" ? Math.abs(b.score - 50) : 20;
+      return nb - na;
+    });
+    for (const sc of sorted.slice(0, 3)) {
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: "\u65B0\u53D1\u73B0",
+        dimension: sc.dimension,
+        title: `${sc.dimension}\uFF08${sc.score}\uFF09`,
+        description: `\u6D4B\u8BC4\u663E\u793A\u300C${sc.dimension}\u300D\u65B9\u9762\uFF1A${sc.explanation}\uFF08${sc.score}\uFF09\u3002\u8FD9\u7B26\u5408\u4F60\u5E73\u65F6\u7684\u771F\u5B9E\u72B6\u6001\u5417\uFF1F`,
+        status: "pending"
+      });
+    }
+  }
+  return comparisons.slice(0, 5);
+}
+async function buildAssessmentComparisons(instrument, scores, activeClues, stories) {
+  const fallback = buildRuleBasedComparisons(scores, activeClues, stories);
+  const hasApiKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
+  if (!hasApiKey || activeClues.length === 0 && stories.length === 0) {
+    return fallback;
+  }
+  try {
+    const clueBriefs = activeClues.slice(0, 15).map((c) => ({
+      id: c.id,
+      statement: c.statement,
+      type: c.type,
+      dimension: c.dimension,
+      level: c.confidence.level
+    }));
+    const storyBriefs = stories.slice(0, 8).map((s) => ({
+      title: s.title,
+      mode: s.mode,
+      action: s.star.action.slice(0, 120),
+      result: s.star.result.slice(0, 100),
+      key_moment: s.key_moment.slice(0, 100)
+    }));
+    const gen = await generateStructuredJson({
+      tier: "chat",
+      temperature: 0.2,
+      systemInstruction: `\u4F60\u662F\u300C\u7167\u89C1\u300D\u81EA\u6211\u63A2\u7D22\u6559\u7EC3\u7684\u6D4B\u8BC4\u5BF9\u7167\u5206\u6790\u5668\u3002
+\u8BF7\u6839\u636E\u7528\u6237\u7684\u300C${instrument}\u300D\u7EF4\u5EA6\u5206\u6570\u3001\u5DF2\u6709\u7EBF\u7D22\u548C\u771F\u5B9E\u6545\u4E8B\uFF0C\u6311\u51FA 3 \u5230 5 \u6761\u6700\u6709\u4EF7\u503C\u7684\u5BF9\u7167\u9879\uFF0C\u5E2E\u52A9\u7528\u6237\u628A\u6D4B\u8BC4\u7ED3\u679C\u548C\u771F\u5B9E\u7ECF\u5386\u4EA4\u53C9\u5370\u8BC1\u3002
+\u4E25\u683C\u9075\u5B88\u4EE5\u4E0B\u89C4\u5219\uFF1A
+1. kind \u53EA\u80FD\u662F "\u543B\u5408"\u3001"\u503C\u5F97\u804A\u804A"\uFF08\u5206\u6570\u4E0E\u67D0\u6BB5\u771F\u5B9E\u6545\u4E8B/\u7EBF\u7D22\u5B58\u5728\u53CD\u5DEE\u6216\u5F20\u529B\uFF09\u3001"\u65B0\u53D1\u73B0"\uFF08\u6D4B\u8BC4\u7A81\u51FA\u4F46\u5BF9\u8BDD\u4E2D\u5C1A\u672A\u804A\u5230\u7684\u7279\u8D28\uFF09\u3002
+2. \u5F53 kind \u4E3A "\u543B\u5408" \u65F6\uFF0Ctarget_clue_id \u5FC5\u987B\u4E25\u683C\u7B49\u4E8E\u5DF2\u6709\u7EBF\u7D22\u5217\u8868\u4E2D\u7684\u67D0\u4E2A id\uFF1B\u5982\u679C\u627E\u4E0D\u5230\u660E\u786E\u5BF9\u5E94\u7684\u5DF2\u6709\u7EBF\u7D22\uFF0C\u8BF7\u6539\u4E3A "\u65B0\u53D1\u73B0" \u4E14 target_clue_id \u4E3A null\u3002
+3. description \u5FC5\u987B\u662F\u6E29\u548C\u3001\u514B\u5236\u3001\u5927\u767D\u8BDD\u7684 1-2 \u53E5\u6559\u7EC3\u8FFD\u95EE\uFF08\u4E25\u7981\u8D34\u201C\u4F60\u662FXX\u578B\u4EBA\u201D\u6807\u7B7E\uFF0C\u4E25\u7981\u5806\u780C\u4E34\u5E8A\u672F\u8BED\uFF09\uFF0C\u5E76\u5728\u53E5\u672B\u81EA\u7136\u53D1\u95EE\uFF08\u5982\u201C\u4F60\u89C9\u5F97\u51C6\u5417\uFF1F\u201D\u201C\u4F60\u600E\u4E48\u770B\u8FD9\u4E00\u70B9\uFF1F\u201D\uFF09\u3002
+4. \u53EA\u8F93\u51FA\u4E25\u683C JSON\uFF1A{"comparisons":[{"kind":"\u543B\u5408|\u503C\u5F97\u804A\u804A|\u65B0\u53D1\u73B0","dimension":"\u5C3D\u8D23\u6027 \u9AD8","title":"\u7B80\u77ED\u6807\u9898","description":"\u6559\u7EC3\u8FFD\u95EE","target_clue_id":null}]}`,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: JSON.stringify(
+                { instrument, scores, activeClues: clueBriefs, stories: storyBriefs },
+                null,
+                2
+              )
+            }
+          ]
+        }
+      ]
+    });
+    const validClueIds = new Set(activeClues.map((c) => c.id));
+    const rawItems = gen.data?.comparisons;
+    if (Array.isArray(rawItems) && rawItems.length > 0) {
+      const cleaned = [];
+      for (const it of rawItems.slice(0, 5)) {
+        if (!it?.title || !it?.description || !it?.dimension) continue;
+        let kind = it.kind === "\u543B\u5408" || it.kind === "\u503C\u5F97\u804A\u804A" || it.kind === "\u65B0\u53D1\u73B0" ? it.kind : "\u65B0\u53D1\u73B0";
+        const targetClueId = it.target_clue_id && validClueIds.has(it.target_clue_id) ? it.target_clue_id : null;
+        if (kind === "\u543B\u5408" && !targetClueId) {
+          kind = "\u65B0\u53D1\u73B0";
+        }
+        cleaned.push({
+          id: `cmp_${cleaned.length + 1}`,
+          kind,
+          dimension: String(it.dimension).slice(0, 32),
+          title: String(it.title).slice(0, 48),
+          description: String(it.description).slice(0, 220),
+          ...targetClueId ? { target_clue_id: targetClueId } : {},
+          status: "pending"
+        });
+      }
+      if (cleaned.length > 0) {
+        return cleaned;
+      }
+    }
+  } catch {
+  }
+  return fallback;
+}
 async function parseAndCreateAssessmentTool(db, userId, input) {
   await assertNotPausedBySafety(db, userId);
   const state = await getFullWorkspaceState(db, userId);
@@ -2173,75 +2651,15 @@ ${extractedText.slice(0, 8e3)}` });
     return data2;
   }
   const isMbti = parsed.instrument === "MBTI";
-  const comparisons = [];
+  let comparisons = [];
   if (!isMbti) {
     const activeClues = state.clues.filter((c) => c.confidence.level !== "\u5DF2\u5F52\u6863");
-    const structClue = activeClues.find((c) => /(梳理|结构|计划|条理|流程|靠谱)/.test(c.statement));
-    const leadStory = state.stories.find((s) => /(负责人|统筹|组织|牵头|200\s*人|大型)/.test(`${s.title} ${s.star.task} ${s.star.action}`));
-    for (const sc of parsed.scores) {
-      const numScore = typeof sc.score === "number" ? sc.score : Number(sc.score);
-      if (/尽责|计划|条理|审慎|统筹|责任/.test(sc.dimension) && (isNaN(numScore) || numScore >= 65)) {
-        if (structClue) {
-          comparisons.push({
-            id: `cmp_${comparisons.length + 1}`,
-            kind: "\u543B\u5408",
-            dimension: `${sc.dimension} \u9AD8`,
-            title: `${sc.dimension} \u9AD8 \u2194 \u5DF2\u6709\u7ECF\u5386`,
-            description: `\u4F60\u7684${sc.dimension}\u5F88\u9AD8\uFF08${sc.score}\uFF09\uFF0C\u8FD9\u548C\u4F60\u4E4B\u524D\u5728\u6DF7\u4E71\u4E2D\u628A\u4E8B\u60C5\u7406\u6E05\u695A\u7684\u7ECF\u5386\u4E00\u81F4\u3002\u4F60\u89C9\u5F97\u51C6\u5417\uFF1F`,
-            target_clue_id: structClue.id,
-            status: "pending"
-          });
-        } else {
-          comparisons.push({
-            id: `cmp_${comparisons.length + 1}`,
-            kind: "\u65B0\u53D1\u73B0",
-            dimension: `${sc.dimension} \u9AD8`,
-            title: `${sc.dimension} \u7A81\u51FA`,
-            description: `\u6D4B\u8BC4\u663E\u793A\u4F60\u505A\u4E8B\u5F88\u6709\u8BA1\u5212\u3001\u9760\u8C31\uFF08${sc.score}\uFF09\uFF0C\u6211\u4EEC\u8FD8\u6CA1\u804A\u5230\u76F8\u5173\u7684\u4E8B\u3002\u4F60\u6709\u7C7B\u4F3C\u7684\u7ECF\u5386\u5417\uFF1F`,
-            status: "pending"
-          });
-        }
-      } else if (/外向/.test(sc.dimension) && !isNaN(numScore) && numScore <= 40) {
-        if (leadStory) {
-          comparisons.push({
-            id: `cmp_${comparisons.length + 1}`,
-            kind: "\u503C\u5F97\u804A\u804A",
-            dimension: "\u5916\u5411\u6027 \u504F\u4F4E",
-            title: `\u5916\u5411\u6027 \u504F\u4F4E \u2194 ${leadStory.title}`,
-            description: `\u6D4B\u8BC4\u8BF4\u4F60\u66F4\u591A\u4ECE\u72EC\u5904\u4E2D\u6062\u590D\u80FD\u91CF\uFF08${sc.score}\uFF09\uFF0C\u4F46\u4F60\u8BB2\u8FC7\u300C${leadStory.title}\u300D\u91CC\u62C5\u7EB2\u7EDF\u7B79\u7684\u7ECF\u5386\u3002\u4F60\u600E\u4E48\u770B\u8FD9\u4E00\u70B9\uFF1F`,
-            status: "pending"
-          });
-        }
-        comparisons.push({
-          id: `cmp_${comparisons.length + 1}`,
-          kind: "\u65B0\u53D1\u73B0",
-          dimension: "\u5916\u5411\u6027 \u504F\u4F4E",
-          title: "\u72EC\u5904\u6062\u590D\u80FD\u91CF",
-          description: "\u6D4B\u8BC4\u663E\u793A\u4F60\u66F4\u4E60\u60EF\u901A\u8FC7\u72EC\u5904\u6765\u6062\u590D\u80FD\u91CF\u3002\u5E73\u65F6\u5FD9\u5B8C\u4E00\u9635\u540E\uFF0C\u4F60\u4E5F\u662F\u8FD9\u6837\u5145\u7535\u7684\u5417\uFF1F",
-          status: "pending"
-        });
-      } else if (/开放|好奇|创造|学习|新想法/.test(sc.dimension) && (isNaN(numScore) || numScore >= 65)) {
-        comparisons.push({
-          id: `cmp_${comparisons.length + 1}`,
-          kind: "\u65B0\u53D1\u73B0",
-          dimension: `${sc.dimension} \u8F83\u9AD8`,
-          title: `${sc.dimension} \u8F83\u9AD8`,
-          description: `\u6D4B\u8BC4\u8BF4\u4F60${sc.explanation}\uFF08${sc.score}\uFF09\uFF0C\u6211\u4EEC\u4E4B\u524D\u8FD8\u6CA1\u804A\u5230\u8FD9\u5757\u3002\u4F60\u89C9\u5F97\u50CF\u81EA\u5DF1\u5417\uFF1F`,
-          status: "pending"
-        });
-      }
-    }
-    if (comparisons.length === 0 && parsed.scores[0]) {
-      const first = parsed.scores[0];
-      comparisons.push({
-        id: "cmp_1",
-        kind: "\u65B0\u53D1\u73B0",
-        dimension: first.dimension,
-        title: `${first.dimension}\uFF08${first.score}\uFF09`,
-        description: `\u6D4B\u8BC4\u663E\u793A\u300C${first.dimension}\u300D\u6BD4\u8F83\u7A81\u51FA\uFF08${first.explanation}\uFF09\u3002\u8FD9\u7B26\u5408\u4F60\u5E73\u65F6\u7684\u771F\u5B9E\u72B6\u6001\u5417\uFF1F`,
-        status: "pending"
-      });
-    }
+    comparisons = await buildAssessmentComparisons(
+      parsed.instrument,
+      parsed.scores,
+      activeClues,
+      state.stories
+    );
   }
   let rawDeletedAt = null;
   if (rawFileRef && state.profile.privacy.keep_raw_assessment === false) {
@@ -2290,13 +2708,13 @@ async function respondAssessmentComparisonTool(db, userId, input) {
   } else if (item.kind === "\u543B\u5408" && input.action === "agree" && item.target_clue_id) {
     item.status = "responded";
     item.user_response = input.userText || "\u51C6";
-    const scoreInfo = assessment.scores[0];
+    const matchedScore = assessment.scores.find((s) => item.dimension.includes(s.dimension)) || assessment.scores[0];
     const evRes = await addEvidenceTool(db, userId, {
       clueId: item.target_clue_id,
       sourceType: "\u6D4B\u8BC4",
       sourceRef: assessment.instrument,
       sourceTitle: assessment.instrument,
-      excerpt: `${item.dimension}${scoreInfo ? `\uFF08${scoreInfo.score}\uFF09` : ""}`,
+      excerpt: `${item.dimension}${matchedScore ? `\uFF08${matchedScore.score}\uFF09` : ""}`,
       interpretation: `\u4E0E${assessment.instrument}\u7ED3\u679C\u543B\u5408`,
       strength: "\u4E2D",
       userConfirmed: true,
@@ -2309,11 +2727,13 @@ async function respondAssessmentComparisonTool(db, userId, input) {
     item.status = "responded";
     item.user_response = input.userText || "\u4E24\u4E2A\u90FD\u5BF9";
     if (input.action === "both_explain" || /(累|恢复|耗|一个人待|缓)/.test(input.userText || "")) {
+      const isLeadTopic = /外向|牵头|统筹|活动/.test(`${item.title} ${item.description}`);
+      const learnedStatement = isLeadTopic ? "\u80FD\u7275\u5934\u5927\u578B\u6D3B\u52A8\uFF0C\u4F46\u505A\u5B8C\u9700\u8981\u8F83\u957F\u65F6\u95F4\u6062\u590D" : `\u80FD\u80DC\u4EFB\u300C${item.title.slice(0, 18)}\u300D\uFF0C\u4F46\u8FC7\u7A0B\u4F1A\u6D88\u8017\u4E0D\u5C11\u80FD\u91CF`;
       const learned = await createClueTool(db, userId, {
-        statement: "\u80FD\u7275\u5934\u5927\u578B\u6D3B\u52A8\uFF0C\u4F46\u505A\u5B8C\u9700\u8981\u8F83\u957F\u65F6\u95F4\u6062\u590D",
+        statement: learnedStatement,
         type: "\u4E60\u5F97\u6280\u80FD",
         dimension: "\u80FD\u529B",
-        keywords: ["\u7275\u5934", "\u6062\u590D", "\u6D88\u8017"],
+        keywords: isLeadTopic ? ["\u7275\u5934", "\u6062\u590D", "\u6D88\u8017"] : ["\u6D88\u8017", "\u6062\u590D", item.dimension.slice(0, 6)],
         createdBy: "\u6D4B\u8BC4\u89E3\u8BFB",
         userStance: "\u8BA4\u540C"
       });
@@ -2331,18 +2751,54 @@ async function respondAssessmentComparisonTool(db, userId, input) {
       await respondToClueTool(db, userId, { clueId: learned.id, stance: "\u8BA4\u540C" });
       createdClue = learned;
       item.created_clue_id = learned.id;
-      item.outcome_note = "\u65B0\u7EBF\u7D22\uFF1A\u80FD\u7275\u5934\u5927\u578B\u6D3B\u52A8\uFF0C\u4F46\u505A\u5B8C\u9700\u8981\u8F83\u957F\u65F6\u95F4\u6062\u590D \xB7 \u4E60\u5F97\u6280\u80FD";
+      item.outcome_note = `\u65B0\u7EBF\u7D22\uFF1A${learnedStatement} \xB7 \u4E60\u5F97\u6280\u80FD`;
     } else {
       item.outcome_note = `\u5DF2\u8BB0\u5F55\u4F60\u7684\u770B\u6CD5\uFF1A${(input.userText || "").slice(0, 40) || "\u4EE5\u771F\u5B9E\u7ECF\u5386\u4E3A\u51C6"}`;
     }
   } else if (item.kind === "\u65B0\u53D1\u73B0" && (input.action === "agree" || input.action === "note_new")) {
     item.status = "responded";
     item.user_response = input.userText || "\u5148\u8BB0\u4E0B";
-    const isEnergy = /独处|恢复|能量/.test(item.description);
+    const textForClassify = `${item.dimension} ${item.title} ${item.description}`;
+    let newType = "\u4F18\u52BF\u5019\u9009";
+    let newDim = "\u6027\u683C";
+    let statement = item.title.replace(/[（(][^）)]*[）)]/g, "").trim() || item.dimension;
+    if (/独处|恢复能量/.test(textForClassify)) {
+      newType = "\u80FD\u91CF\u6765\u6E90";
+      newDim = "\u80FD\u91CF";
+      statement = "\u72EC\u5904\u65F6\u66F4\u5BB9\u6613\u6062\u590D\u80FD\u91CF";
+    } else if (/互动|人群.*能量|外向.*高/.test(textForClassify)) {
+      newType = "\u80FD\u91CF\u6765\u6E90";
+      newDim = "\u80FD\u91CF";
+      statement = "\u5728\u4E0E\u4EBA\u4E92\u52A8\u548C\u8868\u8FBE\u65F6\u66F4\u6709\u80FD\u91CF";
+    } else if (/开放|新想法|好奇/.test(textForClassify)) {
+      newType = "\u4F18\u52BF\u5019\u9009";
+      newDim = "\u6027\u683C";
+      statement = "\u559C\u6B22\u63A5\u89E6\u65B0\u60F3\u6CD5\u4E0E\u65B0\u505A\u6CD5";
+    } else if (/宜人.*高|合作|体谅/.test(textForClassify)) {
+      newType = "\u4F18\u52BF\u5019\u9009";
+      newDim = "\u5173\u7CFB";
+      statement = "\u770B\u91CD\u5408\u4F5C\u3001\u5584\u4E8E\u4F53\u8C05\u4ED6\u4EBA\u611F\u53D7";
+    } else if (/宜人.*低|直说分歧|对事不对人/.test(textForClassify)) {
+      newType = "\u884C\u4E3A\u6A21\u5F0F";
+      newDim = "\u5173\u7CFB";
+      statement = "\u5BF9\u4E8B\u4E0D\u5BF9\u4EBA\uFF0C\u6562\u4E8E\u76F4\u63A5\u8868\u8FBE\u5206\u6B67";
+    } else if (/情绪稳定.*低|敏感|压力/.test(textForClassify)) {
+      newType = "\u80FD\u91CF\u6D88\u8017";
+      newDim = "\u80FD\u91CF";
+      statement = "\u5BF9\u538B\u529B\u548C\u73AF\u5883\u53D8\u5316\u66F4\u654F\u611F\uFF0C\u5BB9\u6613\u601D\u8651\u6D88\u8017";
+    } else if (/情绪稳定.*高|平稳/.test(textForClassify)) {
+      newType = "\u4F18\u52BF\u5019\u9009";
+      newDim = "\u6027\u683C";
+      statement = "\u9762\u5BF9\u538B\u529B\u548C\u53D8\u52A8\u65F6\u60C5\u7EEA\u6BD4\u8F83\u5E73\u7A33";
+    } else if (/尽责|计划|条理/.test(textForClassify)) {
+      newType = "\u4F18\u52BF\u5019\u9009";
+      newDim = "\u80FD\u529B";
+      statement = "\u505A\u4E8B\u6709\u8BA1\u5212\u3001\u8BB2\u6761\u7406\u4E14\u7A33\u59A5\u843D\u5730";
+    }
     const newClue = await createClueTool(db, userId, {
-      statement: isEnergy ? "\u72EC\u5904\u65F6\u66F4\u5BB9\u6613\u6062\u590D\u80FD\u91CF" : `\u559C\u6B22\u63A5\u89E6\u65B0\u60F3\u6CD5\u4E0E\u65B0\u505A\u6CD5`,
-      type: isEnergy ? "\u80FD\u91CF\u6765\u6E90" : "\u4F18\u52BF\u5019\u9009",
-      dimension: isEnergy ? "\u80FD\u91CF" : "\u6027\u683C",
+      statement: statement.slice(0, 38),
+      type: newType,
+      dimension: newDim,
       createdBy: "\u6D4B\u8BC4\u89E3\u8BFB"
     });
     await addEvidenceTool(db, userId, {
@@ -2411,6 +2867,118 @@ async function disposeAssessmentRawFileTool(db, userId, input) {
     await db.from("user_profiles").update({ privacy: nextPriv, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("user_id", userId);
   }
   return { deleted: input.deleteFile };
+}
+async function startOrResumeBuiltinAssessmentTool(db, userId, input) {
+  await assertNotPausedBySafety(db, userId);
+  const scale = getScaleById(input.scaleId);
+  const clientScale = getScaleClientPayload(input.scaleId);
+  if (!scale || !clientScale) {
+    throw new Error(`\u672A\u627E\u5230\u5BF9\u5E94\u7684\u5185\u7F6E\u91CF\u8868\uFF1A${input.scaleId}`);
+  }
+  if (!input.forceNew) {
+    const { data: existing } = await db.from("assessments").select("*").eq("user_id", userId).eq("scale_id", scale.id).eq("parse_status", "in_progress").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    if (existing) {
+      return {
+        assessment: existing,
+        scale: clientScale,
+        resumed: true
+      };
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const { data, error } = await db.from("assessments").insert({
+    user_id: userId,
+    instrument: scale.instrument,
+    instrument_confirmed: true,
+    source_mode: "builtin",
+    scale_id: scale.id,
+    draft_answers: {},
+    current_page: 0,
+    started_at: now,
+    file_name: scale.title,
+    scores: [],
+    comparisons: [],
+    skipped_items: [],
+    counts_as_evidence: scale.countsAsEvidence,
+    parse_status: "in_progress"
+  }).select("*").single();
+  if (error || !data) {
+    throw new Error(`\u521B\u5EFA\u5185\u7F6E\u6D4B\u8BC4\u5931\u8D25: ${error?.message || "\u672A\u77E5\u9519\u8BEF"}`);
+  }
+  return {
+    assessment: data,
+    scale: clientScale,
+    resumed: false
+  };
+}
+async function saveBuiltinAssessmentDraftTool(db, userId, input) {
+  await assertNotPausedBySafety(db, userId);
+  const { data: row, error } = await db.from("assessments").select("*").eq("user_id", userId).eq("id", input.assessmentId).single();
+  if (error || !row) throw new Error("\u672A\u627E\u5230\u8FDB\u884C\u4E2D\u7684\u6D4B\u8BC4\u8BB0\u5F55");
+  if (row.parse_status !== "in_progress") {
+    return { assessment: row };
+  }
+  const mergedAnswers = {
+    ...row.draft_answers || {},
+    ...input.answers || {}
+  };
+  const { data: updated, error: uErr } = await db.from("assessments").update({
+    draft_answers: mergedAnswers,
+    current_page: Math.max(0, Number(input.currentPage || 0)),
+    updated_at: (/* @__PURE__ */ new Date()).toISOString()
+  }).eq("user_id", userId).eq("id", input.assessmentId).select("*").single();
+  if (uErr || !updated) throw new Error(`\u4FDD\u5B58\u4F5C\u7B54\u8FDB\u5EA6\u5931\u8D25: ${uErr?.message || "\u672A\u77E5\u9519\u8BEF"}`);
+  return { assessment: updated };
+}
+async function submitBuiltinAssessmentTool(db, userId, input) {
+  await assertNotPausedBySafety(db, userId);
+  const { data: row, error } = await db.from("assessments").select("*").eq("user_id", userId).eq("id", input.assessmentId).single();
+  if (error || !row) throw new Error("\u672A\u627E\u5230\u5BF9\u5E94\u7684\u6D4B\u8BC4\u8BB0\u5F55");
+  const scaleId = String(row.scale_id || "");
+  const scale = getScaleById(scaleId);
+  if (!scale) throw new Error(`\u672A\u627E\u5230\u5BF9\u5E94\u7684\u5185\u7F6E\u91CF\u8868\u5B9A\u4E49\uFF1A${scaleId}`);
+  const mergedAnswers = {
+    ...row.draft_answers || {},
+    ...input.answers || {}
+  };
+  const scores = scoreScaleAnswers(scale, mergedAnswers);
+  if (!input.ignoreQualityWarning) {
+    const startedMs = row.started_at ? new Date(row.started_at).getTime() : 0;
+    const elapsedSeconds = startedMs > 0 ? Math.max(1, (Date.now() - startedMs) / 1e3) : void 0;
+    const qc = runScaleQualityCheck(scale, mergedAnswers, elapsedSeconds);
+    if (!qc.ok) {
+      const { data: savedDraft } = await db.from("assessments").update({
+        draft_answers: mergedAnswers,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      }).eq("user_id", userId).eq("id", input.assessmentId).select("*").single();
+      return {
+        needsQualityConfirm: true,
+        qualityWarning: qc.warning,
+        qualityReason: qc.reason,
+        assessment: savedDraft || row
+      };
+    }
+  }
+  const state = await getFullWorkspaceState(db, userId);
+  const activeClues = state.clues.filter((c) => c.confidence.level !== "\u5DF2\u5F52\u6863");
+  const comparisons = scale.countsAsEvidence ? await buildAssessmentComparisons(scale.instrument, scores, activeClues, state.stories) : [];
+  const { data: updated, error: uErr } = await db.from("assessments").update({
+    draft_answers: mergedAnswers,
+    scores,
+    comparisons,
+    skipped_items: [],
+    taken_at: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+    counts_as_evidence: scale.countsAsEvidence,
+    parse_status: "completed",
+    parse_error: null,
+    updated_at: (/* @__PURE__ */ new Date()).toISOString()
+  }).eq("user_id", userId).eq("id", input.assessmentId).select("*").single();
+  if (uErr || !updated) throw new Error(`\u63D0\u4EA4\u6D4B\u8BC4\u5931\u8D25: ${uErr?.message || "\u672A\u77E5\u9519\u8BEF"}`);
+  return {
+    needsQualityConfirm: false,
+    assessment: updated,
+    scores
+  };
 }
 
 // server/safety.ts
@@ -4684,11 +5252,19 @@ async function getRuntimeDb(ensureUserId) {
           if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
         end $$;
       `);
-      const sqlPath = path.resolve(
+      const migrationsDir = path.resolve(process.cwd(), "supabase/migrations");
+      const sqlFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+      for (const file of sqlFiles) {
+        await pg.exec(fs.readFileSync(path.join(migrationsDir, file), "utf8"));
+      }
+    } else {
+      const incrementalPath = path.resolve(
         process.cwd(),
-        "supabase/migrations/20261128140000_findme_v05_init.sql"
+        "supabase/migrations/20261130220000_builtin_assessments.sql"
       );
-      await pg.exec(fs.readFileSync(sqlPath, "utf8"));
+      if (fs.existsSync(incrementalPath)) {
+        await pg.exec(fs.readFileSync(incrementalPath, "utf8"));
+      }
     }
     cachedDb = wrapPgliteAsSupabase(pg);
   }
@@ -4814,7 +5390,8 @@ async function handleAppApi(req, res) {
         state,
         activeMessages,
         hotlines: REGIONAL_HOTLINES,
-        valuesPool: VALUES_POOL_30
+        valuesPool: VALUES_POOL_30,
+        builtinScales: listBuiltinScaleSummaries()
       });
     }
     if (req.method !== "POST") {
@@ -5141,6 +5718,37 @@ async function handleAppApi(req, res) {
         });
         const state = await getFullWorkspaceState(db, identity.userId);
         return sendJson(res, 200, { assessment, state });
+      }
+      case "assessment_builtin_start": {
+        const result = await startOrResumeBuiltinAssessmentTool(db, identity.userId, {
+          scaleId: String(body.scaleId || "big5_ipip50"),
+          forceNew: Boolean(body.forceNew)
+        });
+        const state = await getFullWorkspaceState(db, identity.userId);
+        return sendJson(res, 200, { ...result, state });
+      }
+      case "assessment_builtin_save_draft": {
+        const result = await saveBuiltinAssessmentDraftTool(db, identity.userId, {
+          assessmentId: String(body.assessmentId || ""),
+          answers: body.answers || {},
+          currentPage: Number(body.currentPage || 0)
+        });
+        const state = await getFullWorkspaceState(db, identity.userId);
+        return sendJson(res, 200, { ...result, state });
+      }
+      case "assessment_builtin_submit": {
+        const result = await submitBuiltinAssessmentTool(db, identity.userId, {
+          assessmentId: String(body.assessmentId || ""),
+          answers: body.answers || {},
+          ignoreQualityWarning: Boolean(body.ignoreQualityWarning)
+        });
+        const state = await getFullWorkspaceState(db, identity.userId);
+        return sendJson(res, 200, { ...result, state });
+      }
+      case "assessment_get_scale": {
+        const scale = getScaleClientPayload(String(body.scaleId || "big5_ipip50"));
+        if (!scale) return sendJson(res, 404, { error: "\u672A\u627E\u5230\u5BF9\u5E94\u91CF\u8868" });
+        return sendJson(res, 200, { scale });
       }
       case "assessment_respond": {
         const result = await respondAssessmentComparisonTool(db, identity.userId, {

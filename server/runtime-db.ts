@@ -312,11 +312,23 @@ export async function getRuntimeDb(ensureUserId?: string): Promise<{
           if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
         end $$;
       `);
-      const sqlPath = path.resolve(
+      const migrationsDir = path.resolve(process.cwd(), 'supabase/migrations');
+      const sqlFiles = fs
+        .readdirSync(migrationsDir)
+        .filter((f) => f.endsWith('.sql'))
+        .sort();
+      for (const file of sqlFiles) {
+        await pg.exec(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
+      }
+    } else {
+      // 确保增量迁移对已有本地数据库也幂等生效
+      const incrementalPath = path.resolve(
         process.cwd(),
-        'supabase/migrations/20261128140000_findme_v05_init.sql',
+        'supabase/migrations/20261130220000_builtin_assessments.sql',
       );
-      await pg.exec(fs.readFileSync(sqlPath, 'utf8'));
+      if (fs.existsSync(incrementalPath)) {
+        await pg.exec(fs.readFileSync(incrementalPath, 'utf8'));
+      }
     }
     cachedDb = wrapPgliteAsSupabase(pg);
   }

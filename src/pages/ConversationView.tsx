@@ -688,10 +688,415 @@ function ValuesInteractiveStream({
   );
 }
 
+// ==================== P2.4a 站内内置测评答题工作台（每页 5 题分组） ====================
+function BuiltinAssessmentRunner({
+  assessment,
+  scale,
+  storyCount,
+  onSaveDraft,
+  onSubmit,
+  onOpenUploadModal,
+}: {
+  assessment: any;
+  scale: any;
+  storyCount: number;
+  onSaveDraft: (assessmentId: string, answers: Record<string, number | string>, currentPage: number) => Promise<void>;
+  onSubmit: (
+    assessmentId: string,
+    answers: Record<string, number | string>,
+    ignoreQualityWarning?: boolean,
+  ) => Promise<{
+    needsQualityConfirm?: boolean;
+    qualityWarning?: string;
+    assessment?: any;
+  }>;
+  onOpenUploadModal: () => void;
+}) {
+  const [answers, setAnswers] = useState<Record<string, number | string>>(
+    () => ({ ...(assessment?.draft_answers || {}) }),
+  );
+  const [page, setPage] = useState<number>(() => Number(assessment?.current_page || 0));
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [qualityWarning, setQualityWarning] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+  const topAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setAnswers({ ...(assessment?.draft_answers || {}) });
+    setPage(Number(assessment?.current_page || 0));
+    setQualityWarning(null);
+    setErrorMsg('');
+  }, [assessment?.id]);
+
+  if (!scale || !Array.isArray(scale.questions) || scale.questions.length === 0) {
+    return (
+      <div className="home-wrap">
+        <div className="card" style={{ maxWidth: 520, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <Loader2 size={16} className="spin" />
+          <span>正在加载量表题目…</span>
+        </div>
+      </div>
+    );
+  }
+
+  const pageSize = Number(scale.pageSize || 5);
+  const totalQuestions = scale.questions.length;
+  const totalPages = Math.ceil(totalQuestions / pageSize);
+  const safePage = Math.min(Math.max(0, page), totalPages - 1);
+  const pageQuestions = scale.questions.slice(safePage * pageSize, (safePage + 1) * pageSize);
+  const answeredTotal = scale.questions.filter(
+    (q: any) => answers[q.id] !== undefined && answers[q.id] !== null && answers[q.id] !== '',
+  ).length;
+  const pageUnanswered = pageQuestions.filter(
+    (q: any) => answers[q.id] === undefined || answers[q.id] === null || answers[q.id] === '',
+  ).length;
+  const allAnswered = answeredTotal === totalQuestions;
+  const pct = Math.round((answeredTotal / Math.max(1, totalQuestions)) * 100);
+
+  const handleSelectOption = (questionId: string, val: number | string) => {
+    setErrorMsg('');
+    setQualityWarning(null);
+    setAnswers((prev) => ({ ...prev, [questionId]: val }));
+  };
+
+  const persistPageAndGo = async (nextPage: number) => {
+    const clamped = Math.min(Math.max(0, nextPage), totalPages - 1);
+    setSavingDraft(true);
+    try {
+      await onSaveDraft(assessment.id, answers, clamped);
+      setPage(clamped);
+      topAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err: any) {
+      setErrorMsg(err?.message || '保存进度失败，请稍后重试');
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleSubmit = async (ignoreQualityWarning = false) => {
+    if (!allAnswered) {
+      const firstUnansweredIdx = scale.questions.findIndex(
+        (q: any) => answers[q.id] === undefined || answers[q.id] === null || answers[q.id] === '',
+      );
+      if (firstUnansweredIdx >= 0) {
+        setPage(Math.floor(firstUnansweredIdx / pageSize));
+      }
+      setErrorMsg(`还有 ${totalQuestions - answeredTotal} 道题未选，已为你定位到未答页`);
+      return;
+    }
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      const res = await onSubmit(assessment.id, answers, ignoreQualityWarning);
+      if (res?.needsQualityConfirm && res?.qualityWarning) {
+        setQualityWarning(res.qualityWarning);
+      } else {
+        setQualityWarning(null);
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || '提交测评失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="cv-body">
+      <div className="cv-col">
+        <div className="stream" ref={topAnchorRef}>
+          {/* 教练开场说明（仅首屏或提示） */}
+          <div className="coach">
+            <CoachMark />
+            <p>
+              {safePage === 0
+                ? scale.introCoachMessage
+                : `第 ${safePage + 1} / ${totalPages} 页 · 按平时最真实的状态选就行，没有标准答案`}
+            </p>
+          </div>
+
+          {storyCount < 2 && safePage === 0 && (
+            <div
+              className="inl"
+              style={{
+                maxWidth: 640,
+                padding: '10px 14px',
+                borderRadius: 10,
+                background: 'var(--page-raised)',
+                fontSize: 13,
+                color: 'var(--page-ink-2)',
+              }}
+            >
+              你目前记录了 {storyCount} 个故事。测完后我们会把得分记作初步线索，再结合后续讲的真实经历互相印证。
+            </div>
+          )}
+
+          {/* 每页 5 题分组卡片 */}
+          <div className="inl" style={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 12,
+              }}
+            >
+              <span className="mono">
+                {scale.title} · 第 {safePage + 1} / {totalPages} 页
+              </span>
+              <span className="mono">
+                {savingDraft ? '保存进度中…' : `已答 ${answeredTotal} / ${totalQuestions} 题`}
+              </span>
+            </div>
+
+            {pageQuestions.map((q: any) => {
+              const picked = answers[q.id];
+              return (
+                <div
+                  key={q.id}
+                  className="xcard"
+                  style={{
+                    padding: '16px 18px',
+                    borderColor: picked !== undefined ? 'var(--page-line-2)' : 'var(--page-line)',
+                  }}
+                >
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
+                    <span className="mono" style={{ fontSize: 12, color: 'var(--page-ink-3)', minWidth: 22 }}>
+                      {String(q.order).padStart(2, '0')}
+                    </span>
+                    <div style={{ fontSize: 15, lineHeight: '24px', color: 'var(--page-ink)' }}>
+                      {q.text}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${(scale.options || []).length || 5}, minmax(0, 1fr))`,
+                      gap: 8,
+                      marginTop: 14,
+                    }}
+                  >
+                    {(scale.options || []).map((opt: any) => {
+                      const isOn = String(picked) === String(opt.value);
+                      return (
+                        <button
+                          key={String(opt.value)}
+                          type="button"
+                          onClick={() => handleSelectOption(q.id, opt.value)}
+                          style={{
+                            border: `1px solid ${isOn ? 'var(--page-accent)' : 'var(--page-line-2)'}`,
+                            boxShadow: isOn ? 'inset 0 0 0 1px var(--page-accent)' : 'none',
+                            background: isOn ? 'var(--page-accent-50)' : 'var(--page-surface)',
+                            color: isOn ? 'var(--page-accent)' : 'var(--page-ink-2)',
+                            borderRadius: 10,
+                            padding: '8px 4px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 2,
+                            transition: 'all 0.12s ease',
+                          }}
+                        >
+                          <b className="mono" style={{ fontSize: 14, fontWeight: isOn ? 600 : 500 }}>
+                            {opt.value}
+                          </b>
+                          <span style={{ fontSize: 11, lineHeight: '14px' }}>
+                            {opt.shortLabel || opt.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+
+            {qualityWarning && (
+              <div
+                className="xcard"
+                style={{
+                  borderColor: 'var(--page-accent)',
+                  background: 'var(--page-accent-50)',
+                  padding: '14px 16px',
+                }}
+              >
+                <div style={{ fontSize: 14, lineHeight: '22px', color: 'var(--page-ink)' }}>
+                  {qualityWarning}
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-s btn-sm"
+                    onClick={() => setQualityWarning(null)}
+                  >
+                    我再翻回去微调一下
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-p btn-sm"
+                    disabled={submitting}
+                    onClick={() => handleSubmit(true)}
+                  >
+                    {submitting ? '正在生成解读…' : '就这样，直接生成解读'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div style={{ fontSize: 13, color: 'var(--page-ink-2)' }}>{errorMsg}</div>
+            )}
+
+            {/* 底部翻页与提交控制栏 */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                paddingTop: 6,
+                paddingBottom: 24,
+              }}
+            >
+              <button
+                type="button"
+                className="btn btn-s btn-sm"
+                disabled={safePage === 0 || savingDraft || submitting}
+                onClick={() => persistPageAndGo(safePage - 1)}
+              >
+                上一页
+              </button>
+
+              <span className="mono" style={{ fontSize: 12 }}>
+                {pageUnanswered > 0
+                  ? `本页还差 ${pageUnanswered} 题`
+                  : safePage < totalPages - 1
+                    ? '本页已完成'
+                    : allAnswered
+                      ? '全部 50 题已完成'
+                      : `还差 ${totalQuestions - answeredTotal} 题未答`}
+              </span>
+
+              {safePage < totalPages - 1 ? (
+                <button
+                  type="button"
+                  className="btn btn-p btn-sm"
+                  disabled={pageUnanswered > 0 || savingDraft}
+                  onClick={() => persistPageAndGo(safePage + 1)}
+                >
+                  {savingDraft ? '保存中…' : '下一页'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-p btn-sm"
+                  disabled={!allAnswered || submitting}
+                  onClick={() => handleSubmit(false)}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 size={14} className="spin" /> 生成解读中…
+                    </>
+                  ) : (
+                    '完成并生成解读'
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 右侧进度边栏 */}
+      <aside className="disc desktop-only">
+        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 500 }}>答题进度</h3>
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 8 }}>
+            <span>{scale.instrument}</span>
+            <span className="mono">
+              {answeredTotal} / {totalQuestions}（{pct}%）
+            </span>
+          </div>
+          <div
+            style={{
+              height: 6,
+              borderRadius: 99,
+              background: 'var(--page-raised)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                width: `${pct}%`,
+                height: '100%',
+                background: 'var(--page-accent)',
+                transition: 'width 0.2s ease',
+              }}
+            />
+          </div>
+        </div>
+
+        <div>
+          <span className="mono" style={{ display: 'block', marginBottom: 8 }}>
+            分页快捷跳转（每页 {pageSize} 题）
+          </span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
+            {Array.from({ length: totalPages }).map((_, idx) => {
+              const slice = scale.questions.slice(idx * pageSize, (idx + 1) * pageSize);
+              const done = slice.every((q: any) => answers[q.id] !== undefined && answers[q.id] !== '');
+              const isCurrent = idx === safePage;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  disabled={savingDraft || submitting}
+                  onClick={() => persistPageAndGo(idx)}
+                  style={{
+                    height: 30,
+                    borderRadius: 8,
+                    border: `1px solid ${
+                      isCurrent ? 'var(--page-accent)' : done ? 'var(--page-line-2)' : 'var(--page-line)'
+                    }`,
+                    background: isCurrent
+                      ? 'var(--page-accent-50)'
+                      : done
+                        ? 'var(--page-raised)'
+                        : 'transparent',
+                    color: isCurrent ? 'var(--page-accent)' : 'var(--page-ink-2)',
+                    fontFamily: 'var(--page-mono)',
+                    fontSize: 12,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {idx + 1}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <span className="mono" style={{ lineHeight: '18px' }}>
+          翻页会自动保存进度，随时离开下次可继续
+        </span>
+
+        <button type="button" className="btn btn-t btn-sm" onClick={onOpenUploadModal}>
+          改用上传已有报告
+        </button>
+      </aside>
+    </div>
+  );
+}
+
 // ==================== P2.4 测评解读工作区 ====================
 function AssessmentInteractiveStream({
   assessment,
+  activeScale,
   state,
+  onStartBuiltinAssessment,
+  onSaveBuiltinDraft,
+  onSubmitBuiltinAssessment,
   onRespondComparison,
   onDisposeFile,
   onOpenUploadModal,
@@ -700,7 +1105,19 @@ function AssessmentInteractiveStream({
   onGoHome,
 }: {
   assessment: any;
+  activeScale: any;
   state: any;
+  onStartBuiltinAssessment?: (scaleId: string, forceNew?: boolean) => Promise<void>;
+  onSaveBuiltinDraft?: (
+    assessmentId: string,
+    answers: Record<string, number | string>,
+    currentPage: number,
+  ) => Promise<void>;
+  onSubmitBuiltinAssessment?: (
+    assessmentId: string,
+    answers: Record<string, number | string>,
+    ignoreQualityWarning?: boolean,
+  ) => Promise<any>;
   onRespondComparison: (comparisonId: string, action: string, userText?: string) => Promise<any>;
   onDisposeFile: (deleteFile: boolean) => Promise<void>;
   onOpenUploadModal: () => void;
@@ -717,16 +1134,45 @@ function AssessmentInteractiveStream({
   if (!assessment) {
     return (
       <div className="home-wrap">
-        <div className="card" style={{ maxWidth: 520 }}>
-          <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 500 }}>还没有上传测评报告</h3>
+        <div className="card" style={{ maxWidth: 540 }}>
+          <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 500 }}>还没有测评记录</h3>
           <p className="c2" style={{ margin: '0 0 16px' }}>
-            支持大五人格、VIA 性格优势、盖洛普优势识别，也可以粘贴 MBTI 结果启发对话
+            可以在站内直接测一份大五人格（50 题，约 5–7 分钟），也可以上传大五、VIA、盖洛普或粘贴 MBTI 结果
           </p>
-          <button type="button" className="btn btn-p" onClick={onOpenUploadModal}>
-            上传测评报告
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {onStartBuiltinAssessment && (
+              <button
+                type="button"
+                className="btn btn-p"
+                onClick={() => onStartBuiltinAssessment('big5_ipip50', false)}
+              >
+                站内测大五人格
+              </button>
+            )}
+            <button type="button" className="btn btn-s" onClick={onOpenUploadModal}>
+              上传已有报告
+            </button>
+          </div>
         </div>
       </div>
+    );
+  }
+
+  if (
+    assessment.parse_status === 'in_progress' &&
+    assessment.source_mode === 'builtin' &&
+    onSaveBuiltinDraft &&
+    onSubmitBuiltinAssessment
+  ) {
+    return (
+      <BuiltinAssessmentRunner
+        assessment={assessment}
+        scale={activeScale}
+        storyCount={(state.stories || []).length}
+        onSaveDraft={onSaveBuiltinDraft}
+        onSubmit={onSubmitBuiltinAssessment}
+        onOpenUploadModal={onOpenUploadModal}
+      />
     );
   }
 
@@ -805,7 +1251,9 @@ function AssessmentInteractiveStream({
                 {assessment.instrument} · {assessment.scores?.length || 0} 个维度
               </div>
               <div className="mono" style={{ marginTop: 2 }}>
-                {isMbti ? '用来启发聊天，不算证据' : `已识别 · ${assessment.taken_at || ''}`}
+                {isMbti
+                  ? '用来启发聊天，不算证据'
+                  : `${assessment.source_mode === 'builtin' ? '站内自测' : '已识别'} · ${assessment.taken_at || ''}`}
               </div>
             </div>
             <span className={`tag${isMbti ? '' : ' ok'}`}>
@@ -1226,6 +1674,7 @@ export function ConversationView({
   state,
   valuesPool,
   activeAssessment,
+  activeScale,
   onSendMessage,
   onRegenerateLast,
   onEditLastUserMessage,
@@ -1236,6 +1685,9 @@ export function ConversationView({
   onOpenValues,
   onCardAction,
   onValuesAction,
+  onStartBuiltinAssessment,
+  onSaveBuiltinDraft,
+  onSubmitBuiltinAssessment,
   onAssessmentRespond,
   onAssessmentDisposeFile,
   onOpenUploadModal,
@@ -1254,6 +1706,7 @@ export function ConversationView({
   state: any;
   valuesPool: string[];
   activeAssessment: any;
+  activeScale?: any;
   onSendMessage: (text: string, opts?: { skipLowTopic?: boolean }) => void;
   onRegenerateLast?: () => Promise<void> | void;
   onEditLastUserMessage?: () => Promise<string | null>;
@@ -1264,6 +1717,17 @@ export function ConversationView({
   onOpenValues?: () => void;
   onCardAction: (messageId: string, cardIndex: number, cardAction: string, payload?: any) => Promise<void>;
   onValuesAction: (payload: any) => Promise<any>;
+  onStartBuiltinAssessment?: (scaleId: string, forceNew?: boolean) => Promise<void>;
+  onSaveBuiltinDraft?: (
+    assessmentId: string,
+    answers: Record<string, number | string>,
+    currentPage: number,
+  ) => Promise<void>;
+  onSubmitBuiltinAssessment?: (
+    assessmentId: string,
+    answers: Record<string, number | string>,
+    ignoreQualityWarning?: boolean,
+  ) => Promise<any>;
   onAssessmentRespond: (comparisonId: string, action: string, userText?: string) => Promise<any>;
   onAssessmentDisposeFile: (deleteFile: boolean) => Promise<void>;
   onOpenUploadModal: () => void;
@@ -1375,7 +1839,11 @@ export function ConversationView({
         </header>
         <AssessmentInteractiveStream
           assessment={activeAssessment}
+          activeScale={activeScale}
           state={state}
+          onStartBuiltinAssessment={onStartBuiltinAssessment}
+          onSaveBuiltinDraft={onSaveBuiltinDraft}
+          onSubmitBuiltinAssessment={onSubmitBuiltinAssessment}
           onRespondComparison={onAssessmentRespond}
           onDisposeFile={onAssessmentDisposeFile}
           onOpenUploadModal={onOpenUploadModal}

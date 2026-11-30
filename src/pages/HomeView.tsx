@@ -248,7 +248,7 @@ export function HomeView({
     (goalDone ? 1 : 0) +
     (hStories >= 3 && lStories >= 2 ? 1 : 0) +
     (valuesDone ? 1 : 0) +
-    ((state.assessments || []).some((a: any) => a.counts_as_evidence) ? 1 : 0) +
+    ((state.assessments || []).some((a: any) => a.counts_as_evidence && a.parse_status === 'completed') ? 1 : 0) +
     (finalizedPortrait ? 1 : 0);
 
   return (
@@ -513,7 +513,7 @@ export function HomeView({
                   type="button"
                   className="tb"
                   onClick={onOpenUploadModal}
-                  title="上传测评报告"
+                  title="站内测评或上传报告"
                 >
                   <Paperclip size={16} />
                 </button>
@@ -727,7 +727,7 @@ export function HomeView({
                     ) : (
                       <>
                         <button type="button" className="btn btn-p" onClick={onOpenUploadModal}>
-                          上传测评报告
+                          做测评 / 传报告
                         </button>
                         <button type="button" className="btn btn-s" onClick={onOpenValues}>
                           价值观澄清
@@ -1055,14 +1055,26 @@ export function HomeView({
               <li style={{ cursor: 'pointer' }} onClick={onOpenUploadModal}>
                 <span
                   className={`dot ${
-                    (state.assessments || []).some((a: any) => a.counts_as_evidence) ? 'done' : ''
+                    (state.assessments || []).some(
+                      (a: any) => a.counts_as_evidence && a.parse_status === 'completed',
+                    )
+                      ? 'done'
+                      : ''
                   }`}
                 />
                 <span>测评解读</span>
                 <span className="st mono">
-                  {(state.assessments || []).length > 0
-                    ? `已传 ${(state.assessments || []).length} 份`
-                    : '随时上传'}
+                  {(() => {
+                    const list: any[] = state.assessments || [];
+                    const draft = list.find((a) => a.parse_status === 'in_progress');
+                    const done = list.filter((a) => a.parse_status === 'completed');
+                    if (draft) {
+                      const cnt = draft.draft_answers ? Object.keys(draft.draft_answers).length : 0;
+                      return `答题中 (${cnt}/50)`;
+                    }
+                    if (done.length > 0) return `已完成 ${done.length} 份`;
+                    return '自测 / 上传';
+                  })()}
                 </span>
               </li>
               <li

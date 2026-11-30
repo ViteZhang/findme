@@ -196,17 +196,22 @@ export interface AssessmentComparisonItem {
 export interface AssessmentRecord {
   user_id: string;
   id: string;
-  instrument: '大五人格' | 'VIA' | '盖洛普' | 'MBTI' | '其他';
+  instrument: string;
   instrument_confirmed: boolean;
+  source_mode?: 'builtin' | 'upload';
+  scale_id?: string | null;
+  draft_answers?: Record<string, number | string>;
+  current_page?: number;
+  started_at?: string | null;
   taken_at: string | null;
   file_name: string | null;
   raw_file_ref: string | null;
   raw_file_deleted_at: string | null;
-  scores: Array<{ dimension: string; score: number | string; explanation: string }>;
+  scores: Array<{ dimension: string; score: number | string; explanation: string; level?: string }>;
   comparisons: AssessmentComparisonItem[];
   skipped_items: string[];
   counts_as_evidence: boolean;
-  parse_status: 'uploading' | 'parsing' | 'completed' | 'failed';
+  parse_status: 'in_progress' | 'uploading' | 'parsing' | 'completed' | 'failed';
   parse_error: string | null;
   conversation_id: string | null;
   created_at: string;
