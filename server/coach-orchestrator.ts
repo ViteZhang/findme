@@ -42,18 +42,21 @@ async function appendMessage(
   content: string,
   inlineCards: Array<Record<string, any>> = [],
 ): Promise<MessageRecord> {
-  const { count } = await db
+  const { data: lastRows } = await db
     .from('messages')
-    .select('id', { count: 'exact', head: true })
+    .select('seq')
     .eq('user_id', userId)
-    .eq('conversation_id', conversationId);
+    .eq('conversation_id', conversationId)
+    .order('seq', { ascending: false })
+    .limit(1);
+  const nextSeq = Number(lastRows?.[0]?.seq || 0) + 1;
 
   const { data, error } = await db
     .from('messages')
     .insert({
       user_id: userId,
       conversation_id: conversationId,
-      seq: (count || 0) + 1,
+      seq: nextSeq,
       role,
       content_encrypted: encryptText(content),
       inline_cards: inlineCards,
@@ -283,6 +286,7 @@ export async function processUserTurn(
     conversationId: string;
     text: string;
     skipLowTopic?: boolean;
+    regenerate?: boolean;
   },
   onStreamChunk?: (chunk: string) => void,
 ): Promise<TurnResponsePayload> {
@@ -294,10 +298,44 @@ export async function processUserTurn(
   if (cErr || !convRow) throw new Error('未找到当前对话');
 
   let conversation = convRow as ConversationRecord;
-  const userText = input.skipLowTopic ? '我想跳过这个话题' : (input.text || '').trim();
-  if (!userText) throw new Error('请输入要发送的内容');
+  let userText = input.skipLowTopic ? '我想跳过这个话题' : (input.text || '').trim();
+  let userMsg: MessageRecord | undefined;
 
-  const userMsg = await appendMessage(db, userId, conversation.id, 'user', userText);
+  if (input.regenerate) {
+    const { data: existingRows } = await db
+      .from('messages')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('conversation_id', conversation.id)
+      .order('seq', { ascending: true });
+    const existingMsgs = (existingRows || []).map(decodeMessageRow);
+    const lastMsg = existingMsgs[existingMsgs.length - 1];
+    if (lastMsg && lastMsg.role === 'coach') {
+      await db
+        .from('messages')
+        .delete()
+        .eq('user_id', userId)
+        .eq('id', lastMsg.id);
+    }
+    const lastUser = [...existingMsgs].reverse().find((m) => m.role === 'user');
+    if (!lastUser) throw new Error('没有可重新生成的上一条用户消息');
+    userText = lastUser.content;
+    userMsg = lastUser;
+
+    // 回退经历挖掘轮次计数，避免重新生成导致轮次虚增或保留旧兜底标题
+    if (conversation.skill === '经历挖掘') {
+      const ctx = { ...(conversation.context || {}) };
+      const prevTurns = Number(ctx.turnCount || 0);
+      ctx.turnCount = Math.max(0, prevTurns - 1);
+      if (ctx.turnCount === 0 && ctx.collected) {
+        ctx.collected = { ...ctx.collected, title: '' };
+      }
+      conversation = { ...conversation, context: ctx };
+    }
+  } else {
+    if (!userText) throw new Error('请输入要发送的内容');
+    userMsg = await appendMessage(db, userId, conversation.id, 'user', userText);
+  }
 
   const emitReply = async (
     replyText: string,
@@ -859,6 +897,7 @@ export async function processUserTurn(
   }
 
   let aiTurn: MiningTurnAiOutput;
+  let usedFallback = false;
   try {
     const gen = await generateStructuredJson<MiningTurnAiOutput>({
       tier: 'chat',
@@ -889,9 +928,11 @@ export async function processUserTurn(
         history: historyMsgs.slice(-12).map((m) => ({ role: m.role, text: m.content })),
       }),
     });
-    aiTurn =
-      gen.data ||
-      buildDeterministicMiningStep(
+    if (gen.data) {
+      aiTurn = gen.data;
+    } else {
+      usedFallback = true;
+      aiTurn = buildDeterministicMiningStep(
         mode,
         turnCount,
         userText,
@@ -900,6 +941,7 @@ export async function processUserTurn(
         state.clues,
         conversation.focus_clue_id,
       );
+    }
 
     // 累加会话 token 统计（不记原文）
     const prevUsage = conversation.token_usage || { input_tokens: 0, output_tokens: 0, calls: 0 };
@@ -909,7 +951,8 @@ export async function processUserTurn(
       calls: prevUsage.calls + 1,
     };
   } catch {
-    // 智能本地规则状态机兜底（确保网络离线或超时时对话依然自然推进且完整产出证据）
+    // 智能本地规则状态机兜底（标记 fallback 以便前端提示用户可一键重新生成）
+    usedFallback = true;
     aiTurn = buildDeterministicMiningStep(mode, turnCount, userText, starState, collected, state.clues, conversation.focus_clue_id);
   }
 
@@ -931,7 +974,7 @@ export async function processUserTurn(
   if (aiTurn.phase === 'ask_next' || !aiTurn.extractedClues || aiTurn.extractedClues.length === 0) {
     return emitReply(
       aiTurn.reply,
-      [],
+      usedFallback ? [{ type: 'fallback_notice' }] : [],
       {
         title: collected.title || conversation.title,
         context: ctx,

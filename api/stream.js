@@ -1376,11 +1376,12 @@ var REGIONAL_HOTLINES = {
 
 // server/coach-orchestrator.ts
 async function appendMessage(db, userId, conversationId, role, content, inlineCards = []) {
-  const { count } = await db.from("messages").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("conversation_id", conversationId);
+  const { data: lastRows } = await db.from("messages").select("seq").eq("user_id", userId).eq("conversation_id", conversationId).order("seq", { ascending: false }).limit(1);
+  const nextSeq = Number(lastRows?.[0]?.seq || 0) + 1;
   const { data, error } = await db.from("messages").insert({
     user_id: userId,
     conversation_id: conversationId,
-    seq: (count || 0) + 1,
+    seq: nextSeq,
     role,
     content_encrypted: encryptText(content),
     inline_cards: inlineCards
@@ -1398,9 +1399,32 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
   ]);
   if (cErr || !convRow) throw new Error("\u672A\u627E\u5230\u5F53\u524D\u5BF9\u8BDD");
   let conversation = convRow;
-  const userText = input.skipLowTopic ? "\u6211\u60F3\u8DF3\u8FC7\u8FD9\u4E2A\u8BDD\u9898" : (input.text || "").trim();
-  if (!userText) throw new Error("\u8BF7\u8F93\u5165\u8981\u53D1\u9001\u7684\u5185\u5BB9");
-  const userMsg = await appendMessage(db, userId, conversation.id, "user", userText);
+  let userText = input.skipLowTopic ? "\u6211\u60F3\u8DF3\u8FC7\u8FD9\u4E2A\u8BDD\u9898" : (input.text || "").trim();
+  let userMsg;
+  if (input.regenerate) {
+    const { data: existingRows } = await db.from("messages").select("*").eq("user_id", userId).eq("conversation_id", conversation.id).order("seq", { ascending: true });
+    const existingMsgs = (existingRows || []).map(decodeMessageRow);
+    const lastMsg = existingMsgs[existingMsgs.length - 1];
+    if (lastMsg && lastMsg.role === "coach") {
+      await db.from("messages").delete().eq("user_id", userId).eq("id", lastMsg.id);
+    }
+    const lastUser = [...existingMsgs].reverse().find((m) => m.role === "user");
+    if (!lastUser) throw new Error("\u6CA1\u6709\u53EF\u91CD\u65B0\u751F\u6210\u7684\u4E0A\u4E00\u6761\u7528\u6237\u6D88\u606F");
+    userText = lastUser.content;
+    userMsg = lastUser;
+    if (conversation.skill === "\u7ECF\u5386\u6316\u6398") {
+      const ctx2 = { ...conversation.context || {} };
+      const prevTurns = Number(ctx2.turnCount || 0);
+      ctx2.turnCount = Math.max(0, prevTurns - 1);
+      if (ctx2.turnCount === 0 && ctx2.collected) {
+        ctx2.collected = { ...ctx2.collected, title: "" };
+      }
+      conversation = { ...conversation, context: ctx2 };
+    }
+  } else {
+    if (!userText) throw new Error("\u8BF7\u8F93\u5165\u8981\u53D1\u9001\u7684\u5185\u5BB9");
+    userMsg = await appendMessage(db, userId, conversation.id, "user", userText);
+  }
   const emitReply = async (replyText, inlineCards2 = [], patchConv = {}, extra = {}) => {
     if (onStreamChunk) {
       const step = 6;
@@ -1837,6 +1861,7 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
   const { data: historyRows } = await db.from("messages").select("*").eq("user_id", userId).eq("conversation_id", conversation.id).order("seq", { ascending: true });
   const historyMsgs = (historyRows || []).map(decodeMessageRow);
   let aiTurn;
+  let usedFallback = false;
   try {
     const gen = await generateStructuredJson({
       tier: "chat",
@@ -1865,15 +1890,20 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
         history: historyMsgs.slice(-12).map((m) => ({ role: m.role, text: m.content }))
       })
     });
-    aiTurn = gen.data || buildDeterministicMiningStep(
-      mode,
-      turnCount,
-      userText,
-      starState,
-      collected,
-      state.clues,
-      conversation.focus_clue_id
-    );
+    if (gen.data) {
+      aiTurn = gen.data;
+    } else {
+      usedFallback = true;
+      aiTurn = buildDeterministicMiningStep(
+        mode,
+        turnCount,
+        userText,
+        starState,
+        collected,
+        state.clues,
+        conversation.focus_clue_id
+      );
+    }
     const prevUsage = conversation.token_usage || { input_tokens: 0, output_tokens: 0, calls: 0 };
     conversation.token_usage = {
       input_tokens: prevUsage.input_tokens + gen.inputTokens,
@@ -1881,6 +1911,7 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
       calls: prevUsage.calls + 1
     };
   } catch {
+    usedFallback = true;
     aiTurn = buildDeterministicMiningStep(mode, turnCount, userText, starState, collected, state.clues, conversation.focus_clue_id);
   }
   const nextStar = aiTurn.starChecklist || starState;
@@ -1899,7 +1930,7 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
   if (aiTurn.phase === "ask_next" || !aiTurn.extractedClues || aiTurn.extractedClues.length === 0) {
     return emitReply(
       aiTurn.reply,
-      [],
+      usedFallback ? [{ type: "fallback_notice" }] : [],
       {
         title: collected.title || conversation.title,
         context: ctx,
@@ -2622,7 +2653,8 @@ data: ${JSON.stringify(data)}
       {
         conversationId: String(body.conversationId || ""),
         text: String(body.text || ""),
-        skipLowTopic: Boolean(body.skipLowTopic)
+        skipLowTopic: Boolean(body.skipLowTopic),
+        regenerate: Boolean(body.regenerate)
       },
       (chunk) => {
         writeEvent("chunk", { text: chunk });

@@ -170,6 +170,7 @@ export async function streamCoachTurn(params: {
   conversationId: string;
   text: string;
   skipLowTopic?: boolean;
+  regenerate?: boolean;
   signal?: AbortSignal;
   onChunk: (chunk: string) => void;
 }): Promise<{
@@ -192,6 +193,7 @@ export async function streamCoachTurn(params: {
       conversationId: params.conversationId,
       text: params.text,
       skipLowTopic: params.skipLowTopic,
+      regenerate: params.regenerate,
     }),
     signal: params.signal,
   });

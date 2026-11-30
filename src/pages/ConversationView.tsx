@@ -1165,6 +1165,8 @@ export function ConversationView({
   valuesPool,
   activeAssessment,
   onSendMessage,
+  onRegenerateLast,
+  onEditLastUserMessage,
   onRetryFailed,
   onSwitchMode,
   onFinishSession,
@@ -1189,6 +1191,8 @@ export function ConversationView({
   valuesPool: string[];
   activeAssessment: any;
   onSendMessage: (text: string, opts?: { skipLowTopic?: boolean }) => void;
+  onRegenerateLast?: () => Promise<void> | void;
+  onEditLastUserMessage?: () => Promise<string | null>;
   onRetryFailed: () => void;
   onSwitchMode: (mode: '高光' | '低谷' | '日常') => void;
   onFinishSession: () => void;
@@ -1211,6 +1215,7 @@ export function ConversationView({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [foldExpanded, setFoldExpanded] = useState(false);
   const streamEndRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     streamEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -2217,8 +2222,87 @@ export function ConversationView({
                           );
                         }
 
+                        // 10) 模型临时兜底提示卡
+                        if (card.type === 'fallback_notice') {
+                          return (
+                            <div
+                              key={cardKey}
+                              className="inl"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                padding: '6px 10px',
+                                borderRadius: 8,
+                                background: 'var(--page-raised)',
+                                fontSize: 12,
+                                color: 'var(--page-ink-2)',
+                              }}
+                            >
+                              <CircleAlert size={13} />
+                              <span>刚才模型响应异常，这是一条临时兜底回复，可点下方重新生成</span>
+                            </div>
+                          );
+                        }
+
                         return null;
                       })}
+
+                      {/* 最新一条教练回复下方提供「重新生成」与「修改刚才的话」闭环入口 */}
+                      {isLatestMsg &&
+                        !isStreaming &&
+                        !isSafetyPaused &&
+                        conversation?.status !== '已结束' &&
+                        skill === '经历挖掘' &&
+                        mIdx > 0 &&
+                        visibleMessages[mIdx - 1]?.role === 'user' && (
+                          <div
+                            className="inl"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              marginTop: -4,
+                            }}
+                          >
+                            {onRegenerateLast && (
+                              <button
+                                type="button"
+                                className={
+                                  (msg.inline_cards || []).some((c: any) => c.type === 'fallback_notice')
+                                    ? 'btn btn-s btn-sm'
+                                    : 'btn btn-t btn-sm'
+                                }
+                                style={{ height: 28, fontSize: 12, padding: '0 8px' }}
+                                onClick={() => onRegenerateLast()}
+                              >
+                                <RotateCw size={12} /> 重新生成回复
+                              </button>
+                            )}
+                            {onEditLastUserMessage && (
+                              <button
+                                type="button"
+                                className="btn btn-t btn-sm"
+                                style={{ height: 28, fontSize: 12, padding: '0 8px' }}
+                                onClick={async () => {
+                                  const restored = await onEditLastUserMessage();
+                                  if (restored) {
+                                    setDraftText(restored);
+                                    window.requestAnimationFrame(() => {
+                                      const el = composerRef.current;
+                                      if (el) {
+                                        el.focus();
+                                        el.setSelectionRange(restored.length, restored.length);
+                                      }
+                                    });
+                                  }
+                                }}
+                              >
+                                <Pencil size={12} /> 修改刚才的话
+                              </button>
+                            )}
+                          </div>
+                        )}
                     </>
                   )}
                 </React.Fragment>
@@ -2307,6 +2391,7 @@ export function ConversationView({
 
               <div className="comp">
                 <textarea
+                  ref={composerRef}
                   rows={1}
                   value={draftText}
                   onChange={(e) => setDraftText(e.target.value)}

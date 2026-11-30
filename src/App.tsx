@@ -296,6 +296,51 @@ export function App() {
     }
   };
 
+  const handleRegenerateLastReply = async () => {
+    const convId = activeConv?.id;
+    if (!convId || isStreaming) return;
+
+    const prevMessages = activeMessages;
+    const trimmed =
+      prevMessages.length > 0 && prevMessages[prevMessages.length - 1].role === 'coach'
+        ? prevMessages.slice(0, -1)
+        : prevMessages;
+    setSendError(null);
+    setActiveMessages(trimmed);
+    setIsStreaming(true);
+    setStreamingText('');
+
+    try {
+      const done = await streamCoachTurn({
+        conversationId: convId,
+        text: '',
+        regenerate: true,
+        onChunk: (chunk) => setStreamingText((prev) => `${prev}${chunk}`),
+      });
+      setActiveConv(done.conversation);
+      setActiveMessages(done.messages || []);
+      setWorkspaceState(done.state);
+      setStreamingText('');
+    } catch (err: any) {
+      setActiveMessages(prevMessages);
+      showToast(err?.message || '重新生成失败，请稍后再试');
+    } finally {
+      setIsStreaming(false);
+    }
+  };
+
+  const handleEditLastUserMessage = async (): Promise<string | null> => {
+    const convId = activeConv?.id;
+    if (!convId || isStreaming) return null;
+    const res = await runWithBusy('正在撤回上一轮…', () =>
+      callAppAction('rollback_last_turn', { conversationId: convId }),
+    );
+    setActiveConv(res.conversation);
+    setActiveMessages(res.messages || []);
+    setWorkspaceState(res.state);
+    return res.restoredText || null;
+  };
+
   // ==================== 登录前 & 加载中 & 超时恢复屏 ====================
   if (authState === 'login') {
     return <LoginScreen onLoggedIn={loadWorkspace} />;
@@ -638,6 +683,8 @@ export function App() {
               valuesPool={valuesPool}
               activeAssessment={activeAssessment}
               onSendMessage={(text, opts) => handleSendChatMessage(text, opts)}
+              onRegenerateLast={handleRegenerateLastReply}
+              onEditLastUserMessage={handleEditLastUserMessage}
               onRetryFailed={() => {
                 if (sendError) {
                   handleSendChatMessage(sendError.text);

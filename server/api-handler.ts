@@ -253,6 +253,64 @@ export async function handleAppApi(req: IncomingMessage, res: ServerResponse): P
         return sendJson(res, 200, { ...result, state });
       }
 
+      case 'rollback_last_turn': {
+        const convId = String(body.conversationId || '');
+        const { data: convRow } = await db
+          .from('conversations')
+          .select('*')
+          .eq('user_id', identity.userId)
+          .eq('id', convId)
+          .single();
+        if (!convRow) throw new Error('未找到当前对话');
+
+        const { data: msgRows } = await db
+          .from('messages')
+          .select('*')
+          .eq('user_id', identity.userId)
+          .eq('conversation_id', convId)
+          .order('seq', { ascending: true });
+        const decoded = (msgRows || []).map(decodeMessageRow);
+        if (decoded.length < 2) throw new Error('当前没有可撤回的上一轮内容');
+
+        const lastMsg = decoded[decoded.length - 1];
+        const prevMsg = decoded[decoded.length - 2];
+        if (lastMsg.role !== 'coach' || prevMsg.role !== 'user') {
+          throw new Error('当前状态不支持撤回上一轮');
+        }
+
+        await db.from('messages').delete().eq('user_id', identity.userId).eq('id', lastMsg.id);
+        await db.from('messages').delete().eq('user_id', identity.userId).eq('id', prevMsg.id);
+
+        const nextCtx = { ...(convRow.context || {}) };
+        if (convRow.skill === '经历挖掘') {
+          nextCtx.turnCount = Math.max(0, Number(nextCtx.turnCount || 0) - 1);
+          if (nextCtx.turnCount === 0 && nextCtx.collected) {
+            nextCtx.collected = { ...nextCtx.collected, title: '' };
+          }
+        }
+        const { data: updatedConv } = await db
+          .from('conversations')
+          .update({ context: nextCtx, updated_at: new Date().toISOString() })
+          .eq('user_id', identity.userId)
+          .eq('id', convId)
+          .select('*')
+          .single();
+
+        const { data: remainingRows } = await db
+          .from('messages')
+          .select('*')
+          .eq('user_id', identity.userId)
+          .eq('conversation_id', convId)
+          .order('seq', { ascending: true });
+        const state = await getFullWorkspaceState(db, identity.userId);
+        return sendJson(res, 200, {
+          restoredText: prevMsg.content,
+          conversation: updatedConv || convRow,
+          messages: (remainingRows || []).map(decodeMessageRow),
+          state,
+        });
+      }
+
       case 'respond_inline_card': {
         const { messageId, cardIndex, cardAction, payload } = body;
         const { data: msgRow, error } = await db
@@ -717,6 +775,7 @@ export async function handleStreamApi(req: IncomingMessage, res: ServerResponse)
         conversationId: String(body.conversationId || ''),
         text: String(body.text || ''),
         skipLowTopic: Boolean(body.skipLowTopic),
+        regenerate: Boolean(body.regenerate),
       },
       (chunk) => {
         writeEvent('chunk', { text: chunk });
