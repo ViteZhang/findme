@@ -691,24 +691,46 @@ export function App() {
                 }
               }}
               onSwitchMode={async (mode) => {
-                const res = await callAppAction('start_conversation', {
-                  skill: '经历挖掘',
-                  mode,
-                  forceNew: true,
+                await runWithBusy(`正在开启${mode}故事…`, async () => {
+                  // 若当前会话已落库故事且仍为进行中，先收尾关闭旧会话，避免侧栏残留旧续聊入口
+                  if (activeConv?.id && activeConv?.story_id && activeConv?.status === '进行中') {
+                    await callAppAction('finish_conversation', {
+                      conversationId: activeConv.id,
+                    }).catch(() => null);
+                  }
+                  const res = await callAppAction('start_conversation', {
+                    skill: '经历挖掘',
+                    mode,
+                    forceNew: true,
+                  });
+                  setActiveConv(res.conversation);
+                  setActiveMessages(res.messages || []);
+                  setWorkspaceState(res.state);
                 });
-                setActiveConv(res.conversation);
-                setActiveMessages(res.messages || []);
-                setWorkspaceState(res.state);
               }}
               onFinishSession={async () => {
                 if (!activeConv?.id) return;
-                const res = await callAppAction('finish_conversation', {
-                  conversationId: activeConv.id,
+                await runWithBusy('正在生成本次小结…', async () => {
+                  const res = await callAppAction('finish_conversation', {
+                    conversationId: activeConv.id,
+                  });
+                  setActiveConv(res.conversation);
+                  setActiveMessages(res.messages || []);
+                  setWorkspaceState(res.state);
                 });
-                setActiveConv(res.conversation);
-                setActiveMessages(res.messages || []);
-                setWorkspaceState(res.state);
               }}
+              onFinishAndGoHome={async () => {
+                if (activeConv?.id && activeConv?.status === '进行中') {
+                  await runWithBusy('正在收好本次记录…', async () => {
+                    const res = await callAppAction('finish_conversation', {
+                      conversationId: activeConv.id,
+                    });
+                    setWorkspaceState(res.state);
+                  });
+                }
+                replaceTopTab({ name: 'home' });
+              }}
+              onOpenValues={() => openConversation({ skill: '价值观澄清' })}
               onCardAction={async (messageId, cardIndex, cardAction, payload) => {
                 const label = cardAction === 'confirm' ? '正在保存目标…' : '正在保存…';
                 const res = await runWithBusy(label, () =>

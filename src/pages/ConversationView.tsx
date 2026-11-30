@@ -1170,6 +1170,8 @@ export function ConversationView({
   onRetryFailed,
   onSwitchMode,
   onFinishSession,
+  onFinishAndGoHome,
+  onOpenValues,
   onCardAction,
   onValuesAction,
   onAssessmentRespond,
@@ -1196,6 +1198,8 @@ export function ConversationView({
   onRetryFailed: () => void;
   onSwitchMode: (mode: '高光' | '低谷' | '日常') => void;
   onFinishSession: () => void;
+  onFinishAndGoHome?: () => Promise<void> | void;
+  onOpenValues?: () => void;
   onCardAction: (messageId: string, cardIndex: number, cardAction: string, payload?: any) => Promise<void>;
   onValuesAction: (payload: any) => Promise<any>;
   onAssessmentRespond: (comparisonId: string, action: string, userText?: string) => Promise<any>;
@@ -2261,61 +2265,170 @@ export function ConversationView({
                         return null;
                       })}
 
-                      {/* 最新一条教练回复下方提供「重新生成」与「修改刚才的话」闭环入口 */}
-                      {isLatestMsg &&
-                        !isStreaming &&
-                        !isSafetyPaused &&
-                        conversation?.status !== '已结束' &&
-                        skill === '经历挖掘' &&
-                        mIdx > 0 &&
-                        visibleMessages[mIdx - 1]?.role === 'user' && (
-                          <div
-                            className="inl"
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 8,
-                              marginTop: -4,
-                            }}
-                          >
-                            {onRegenerateLast && (
-                              <button
-                                type="button"
-                                className={
-                                  (msg.inline_cards || []).some((c: any) => c.type === 'fallback_notice')
-                                    ? 'btn btn-s btn-sm'
-                                    : 'btn btn-t btn-sm'
-                                }
-                                style={{ height: 28, fontSize: 12, padding: '0 8px' }}
-                                onClick={() => onRegenerateLast()}
-                              >
-                                <RotateCw size={12} /> 重新生成回复
-                              </button>
-                            )}
-                            {onEditLastUserMessage && (
-                              <button
-                                type="button"
-                                className="btn btn-t btn-sm"
-                                style={{ height: 28, fontSize: 12, padding: '0 8px' }}
-                                onClick={async () => {
-                                  const restored = await onEditLastUserMessage();
-                                  if (restored) {
-                                    setDraftText(restored);
-                                    window.requestAnimationFrame(() => {
-                                      const el = composerRef.current;
-                                      if (el) {
-                                        el.focus();
-                                        el.setSelectionRange(restored.length, restored.length);
-                                      }
-                                    });
+                      {/* 故事已完成且本轮提炼卡全部回应完毕 → 展示清晰的「下一步引导卡」 */}
+                      {(() => {
+                        const cards = msg.inline_cards || [];
+                        const hasExtractedCards = cards.some(
+                          (c: any) => c.type === 'clue_card' || c.type === 'merge_notice',
+                        );
+                        const hasPendingCards = cards.some(
+                          (c: any) =>
+                            (c.type === 'clue_card' && (!c.status || c.status === 'pending')) ||
+                            (c.type === 'merge_notice' && c.mode === 'ask' && c.status === 'pending'),
+                        );
+                        const storyConfirmedDone =
+                          isLatestMsg &&
+                          !isStreaming &&
+                          !isSafetyPaused &&
+                          conversation?.status === '进行中' &&
+                          skill === '经历挖掘' &&
+                          (Boolean(conversation?.story_id) || hasExtractedCards) &&
+                          hasExtractedCards &&
+                          !hasPendingCards;
+
+                        if (storyConfirmedDone) {
+                          const hStories = state.progress?.counters?.highlight_stories || 0;
+                          const lStories = state.progress?.counters?.low_stories || 0;
+                          const totalStories = (state.stories || []).length;
+                          const valuesDone = state.progress?.modules?.values?.status === 'completed';
+                          const eligible = Boolean(state.eligibility?.eligible);
+
+                          const nextHint = eligible
+                            ? '高置信度线索已经达标，可以结束本次去生成第一版画像了。'
+                            : hStories < 3
+                              ? `已完成 ${hStories} / 3 个高光故事。可以再聊一个高光故事，或先结束本次看看小结。`
+                              : lStories < 2
+                                ? `已有 ${hStories} 个高光故事，接下来很适合聊一段「低谷」经历，帮我们看清消耗边界。`
+                                : totalStories >= 3 && !valuesDone
+                                  ? '故事已经够 3 个了，接下来可以做一轮「价值观澄清」，给线索补不同来源的证据。'
+                                  : '这段经历和线索都已收好。可以继续聊下一个故事，或回首页看看线索进度。';
+
+                          const nextStoryMode: '高光' | '低谷' = hStories < 3 ? '高光' : '低谷';
+                          const nextStoryLabel =
+                            hStories < 3 ? '再讲一个高光故事' : lStories < 2 ? '聊一个低谷故事' : '再讲一个新故事';
+
+                          return (
+                            <div
+                              className="inl xcard"
+                              style={{
+                                background: 'var(--page-accent-50)',
+                                borderColor: 'var(--page-line-2)',
+                              }}
+                            >
+                              <div className="mono" style={{ color: 'var(--page-accent)' }}>
+                                本段故事已收好 · 下一步建议
+                              </div>
+                              <div style={{ fontSize: 14, lineHeight: '22px', marginTop: 6, color: 'var(--page-ink)' }}>
+                                {nextHint}
+                              </div>
+                              <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-p btn-sm"
+                                  onClick={onFinishSession}
+                                >
+                                  结束本次并看小结
+                                </button>
+                                {eligible ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn-s btn-sm"
+                                    onClick={onOpenPortrait}
+                                  >
+                                    去生成画像
+                                  </button>
+                                ) : totalStories >= 3 && !valuesDone && hStories >= 3 && lStories >= 2 && onOpenValues ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn-s btn-sm"
+                                    onClick={onOpenValues}
+                                  >
+                                    去做价值观澄清
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="btn btn-s btn-sm"
+                                    onClick={() => onSwitchMode(nextStoryMode)}
+                                  >
+                                    {nextStoryLabel}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="btn btn-t btn-sm"
+                                  onClick={() => (onFinishAndGoHome ? onFinishAndGoHome() : onBack())}
+                                >
+                                  回首页看线索
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        // 尚未落库确认线索的普通追问轮：提供「重新生成回复」与「修改刚才的话」闭环入口
+                        if (
+                          isLatestMsg &&
+                          !isStreaming &&
+                          !isSafetyPaused &&
+                          conversation?.status !== '已结束' &&
+                          skill === '经历挖掘' &&
+                          !hasExtractedCards &&
+                          mIdx > 0 &&
+                          visibleMessages[mIdx - 1]?.role === 'user'
+                        ) {
+                          return (
+                            <div
+                              className="inl"
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                marginTop: -4,
+                              }}
+                            >
+                              {onRegenerateLast && (
+                                <button
+                                  type="button"
+                                  className={
+                                    cards.some((c: any) => c.type === 'fallback_notice')
+                                      ? 'btn btn-s btn-sm'
+                                      : 'btn btn-t btn-sm'
                                   }
-                                }}
-                              >
-                                <Pencil size={12} /> 修改刚才的话
-                              </button>
-                            )}
-                          </div>
-                        )}
+                                  style={{ height: 28, fontSize: 12, padding: '0 8px' }}
+                                  onClick={() => onRegenerateLast()}
+                                >
+                                  <RotateCw size={12} /> 重新生成回复
+                                </button>
+                              )}
+                              {onEditLastUserMessage && (
+                                <button
+                                  type="button"
+                                  className="btn btn-t btn-sm"
+                                  style={{ height: 28, fontSize: 12, padding: '0 8px' }}
+                                  onClick={async () => {
+                                    const restored = await onEditLastUserMessage();
+                                    if (restored) {
+                                      setDraftText(restored);
+                                      window.requestAnimationFrame(() => {
+                                        const el = composerRef.current;
+                                        if (el) {
+                                          el.focus();
+                                          el.setSelectionRange(restored.length, restored.length);
+                                        }
+                                      });
+                                    }
+                                  }}
+                                >
+                                  <Pencil size={12} /> 修改刚才的话
+                                </button>
+                              )}
+                            </div>
+                          );
+                        }
+
+                        return null;
+                      })()}
                     </>
                   )}
                 </React.Fragment>
@@ -2444,6 +2557,16 @@ export function ConversationView({
                         return false;
                       });
                     if (hasActionButtons) return '回答，或者直接点上面的按钮';
+                    if (
+                      skill === '经历挖掘' &&
+                      conversation?.story_id &&
+                      latestMsg?.role === 'coach' &&
+                      (latestMsg.inline_cards || []).some(
+                        (c: any) => c.type === 'clue_card' || c.type === 'merge_notice',
+                      )
+                    ) {
+                      return '这个故事已记好，想补充可以继续说，或直接点上方按钮进入下一步';
+                    }
                     if (skill === '目标设定') return '直接写下你的想法…';
                     if (skill === '经历挖掘') return '说说当时的经过或细节…';
                     if (skill === '能量打卡') return '简单写一句就行…';
