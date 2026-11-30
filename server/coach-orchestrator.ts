@@ -1368,9 +1368,13 @@ export async function finishConversationSession(
     nextTitle = '生成第一版个人画像';
     nextReason = `已有 ${state.eligibility.highClueCount} 条「高」线索，生成条件都满足了`;
     nextAction = 'portrait';
-  } else if (hCount >= 3 && lCount < 2) {
+  } else if (hCount < 3) {
+    nextTitle = '再讲 1 个高光故事';
+    nextReason = `高光故事已完成 ${hCount} / 3，再讲 ${3 - hCount} 个就能更看清你的优势模式`;
+    nextAction = 'story_highlight';
+  } else if (lCount < 2) {
     nextTitle = '进入经历挖掘 · 低谷模式';
-    nextReason = `高光已满 ${hCount} 个，低谷故事 ${lCount} / 2`;
+    nextReason = `高光已满 ${hCount} 个，低谷故事 ${lCount} / 2，帮我们看清消耗边界`;
     nextAction = 'story_low';
   } else if (hCount + lCount >= 3 && !valuesDone) {
     nextTitle = '进入价值观澄清';

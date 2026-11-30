@@ -249,8 +249,18 @@ export async function handleAppApi(req: IncomingMessage, res: ServerResponse): P
 
       case 'finish_conversation': {
         const result = await finishConversationSession(db, identity.userId, body.conversationId);
+        const { data: msgRows } = await db
+          .from('messages')
+          .select('*')
+          .eq('user_id', identity.userId)
+          .eq('conversation_id', result.conversation.id)
+          .order('seq', { ascending: true });
         const state = await getFullWorkspaceState(db, identity.userId);
-        return sendJson(res, 200, { ...result, state });
+        return sendJson(res, 200, {
+          ...result,
+          messages: (msgRows || []).map(decodeMessageRow),
+          state,
+        });
       }
 
       case 'rollback_last_turn': {

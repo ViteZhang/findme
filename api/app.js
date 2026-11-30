@@ -3574,9 +3574,13 @@ async function finishConversationSession(db, userId, conversationId) {
     nextTitle = "\u751F\u6210\u7B2C\u4E00\u7248\u4E2A\u4EBA\u753B\u50CF";
     nextReason = `\u5DF2\u6709 ${state.eligibility.highClueCount} \u6761\u300C\u9AD8\u300D\u7EBF\u7D22\uFF0C\u751F\u6210\u6761\u4EF6\u90FD\u6EE1\u8DB3\u4E86`;
     nextAction = "portrait";
-  } else if (hCount >= 3 && lCount < 2) {
+  } else if (hCount < 3) {
+    nextTitle = "\u518D\u8BB2 1 \u4E2A\u9AD8\u5149\u6545\u4E8B";
+    nextReason = `\u9AD8\u5149\u6545\u4E8B\u5DF2\u5B8C\u6210 ${hCount} / 3\uFF0C\u518D\u8BB2 ${3 - hCount} \u4E2A\u5C31\u80FD\u66F4\u770B\u6E05\u4F60\u7684\u4F18\u52BF\u6A21\u5F0F`;
+    nextAction = "story_highlight";
+  } else if (lCount < 2) {
     nextTitle = "\u8FDB\u5165\u7ECF\u5386\u6316\u6398 \xB7 \u4F4E\u8C37\u6A21\u5F0F";
-    nextReason = `\u9AD8\u5149\u5DF2\u6EE1 ${hCount} \u4E2A\uFF0C\u4F4E\u8C37\u6545\u4E8B ${lCount} / 2`;
+    nextReason = `\u9AD8\u5149\u5DF2\u6EE1 ${hCount} \u4E2A\uFF0C\u4F4E\u8C37\u6545\u4E8B ${lCount} / 2\uFF0C\u5E2E\u6211\u4EEC\u770B\u6E05\u6D88\u8017\u8FB9\u754C`;
     nextAction = "story_low";
   } else if (hCount + lCount >= 3 && !valuesDone) {
     nextTitle = "\u8FDB\u5165\u4EF7\u503C\u89C2\u6F84\u6E05";
@@ -4862,8 +4866,13 @@ async function handleAppApi(req, res) {
       }
       case "finish_conversation": {
         const result = await finishConversationSession(db, identity.userId, body.conversationId);
+        const { data: msgRows } = await db.from("messages").select("*").eq("user_id", identity.userId).eq("conversation_id", result.conversation.id).order("seq", { ascending: true });
         const state = await getFullWorkspaceState(db, identity.userId);
-        return sendJson(res, 200, { ...result, state });
+        return sendJson(res, 200, {
+          ...result,
+          messages: (msgRows || []).map(decodeMessageRow),
+          state
+        });
       }
       case "rollback_last_turn": {
         const convId = String(body.conversationId || "");

@@ -2224,13 +2224,18 @@ export function ConversationView({
                                     onClick={() => {
                                       if (card.nextAction === 'story_low') onSwitchMode('低谷');
                                       else if (card.nextAction === 'portrait') onOpenPortrait();
+                                      else if (card.nextAction === 'values' && onOpenValues) onOpenValues();
                                       else if (card.nextAction === 'assessment') onOpenUploadModal();
                                       else onSwitchMode('高光');
                                     }}
                                   >
-                                    继续下一步
+                                    {card.nextTitle || '继续下一步'}
                                   </button>
-                                  <button type="button" className="btn btn-s btn-sm" onClick={onBack}>
+                                  <button
+                                    type="button"
+                                    className="btn btn-s btn-sm"
+                                    onClick={() => (onFinishAndGoHome ? onFinishAndGoHome() : onBack())}
+                                  >
                                     回首页
                                   </button>
                                 </div>
