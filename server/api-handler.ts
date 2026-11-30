@@ -151,9 +151,17 @@ export async function handleAppApi(req: IncomingMessage, res: ServerResponse): P
         return sendJson(res, 403, { error: 'V0.5 仅供产品负责人自用，该邮箱不在受邀名单内' });
       }
       const allowLocalDirect = !process.env.VERCEL;
+      const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
+      const supabasePublishableKey =
+        process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+        process.env.SUPABASE_PUBLISHABLE_KEY ||
+        process.env.SUPABASE_ANON_KEY ||
+        '';
       return sendJson(res, 200, {
         allowed: true,
         allowLocalDirect,
+        supabaseUrl,
+        supabasePublishableKey,
         localToken: allowLocalDirect
           ? `localdev:${Buffer.from(email, 'utf8').toString('base64url')}`
           : undefined,

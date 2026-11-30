@@ -17,7 +17,9 @@ import {
   callAppAction,
   clearStoredAuthSession,
   fetchBootstrap,
+  getBrowserSupabase,
   resolveClientToken,
+  setStoredAuthSession,
   streamCoachTurn,
 } from './lib/api.ts';
 import { LoginScreen, WelcomeConsentScreen } from './pages/AuthAndWelcome.tsx';
@@ -147,6 +149,20 @@ export function App() {
 
   useEffect(() => {
     loadWorkspace();
+    const sb = getBrowserSupabase();
+    if (!sb) return;
+    const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.access_token) {
+        setStoredAuthSession(session.access_token, session.user?.email || '');
+        if (window.location.hash.includes('access_token=')) {
+          window.history.replaceState({}, '', window.location.pathname);
+        }
+        loadWorkspace();
+      }
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {

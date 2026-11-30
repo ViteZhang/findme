@@ -34,17 +34,27 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> | 
         return;
       }
       const sb = getBrowserSupabase();
-      if (sb) {
-        const { error } = await sb.auth.signInWithOtp({
-          email: trimmed,
-          options: { shouldCreateUser: true },
-        });
-        if (error) {
-          throw new Error(error.message);
-        }
+      if (!sb) {
+        throw new Error(
+          '未检测到 Supabase 前端连接参数，请在部署环境变量中配置 VITE_SUPABASE_URL 与 VITE_SUPABASE_PUBLISHABLE_KEY',
+        );
+      }
+      const redirectOrigin =
+        typeof window !== 'undefined' ? window.location.origin : undefined;
+      const { error } = await sb.auth.signInWithOtp({
+        email: trimmed,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: redirectOrigin,
+        },
+      });
+      if (error) {
+        throw new Error(error.message);
       }
       setOtpSent(true);
-      setHintMsg(`验证码已发送至 ${trimmed}，30 天内免重复登录`);
+      setHintMsg(
+        `验证邮件已发送至 ${trimmed}，可点击邮件中的登录链接直接进入，或在下方输入邮件验证码`,
+      );
     } catch (err: any) {
       setErrorMsg(err?.message || '发送验证码失败');
     } finally {
@@ -59,18 +69,23 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> | 
     try {
       const sb = getBrowserSupabase();
       if (sb && otpCode.trim()) {
-        const { data, error } = await sb.auth.verifyOtp({
-          email: email.trim().toLowerCase(),
-          token: otpCode.trim(),
-          type: 'email',
-        });
-        if (!error && data?.session?.access_token) {
-          setStoredAuthSession(data.session.access_token, email.trim().toLowerCase());
-          await onLoggedIn();
-          return;
+        const cleanEmail = email.trim().toLowerCase();
+        const cleanCode = otpCode.trim();
+        // 兼容首次未确认邮箱（signup）与常规邮箱验证码（email / magiclink）
+        for (const otpType of ['email', 'signup', 'magiclink'] as const) {
+          const { data, error } = await sb.auth.verifyOtp({
+            email: cleanEmail,
+            token: cleanCode,
+            type: otpType,
+          });
+          if (!error && data?.session?.access_token) {
+            setStoredAuthSession(data.session.access_token, cleanEmail);
+            await onLoggedIn();
+            return;
+          }
         }
-        if (error && !localFallbackToken) {
-          throw new Error('验证码不正确或已过期');
+        if (!localFallbackToken) {
+          throw new Error('验证码不正确或已过期（若邮件中为登录按钮，直接点击邮件里的链接即可登录）');
         }
       }
       if (localFallbackToken) {
@@ -158,7 +173,7 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<void> | 
                   type="text"
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value)}
-                  placeholder="输入 6 位验证码"
+                  placeholder="输入邮件中的数字验证码"
                   style={{
                     width: '100%',
                     height: 42,

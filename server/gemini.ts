@@ -12,14 +12,15 @@ export function isGeminiNetworkTemporarilyDown(): boolean {
 export function markGeminiNetworkFailure(err: unknown): boolean {
   const msg = String((err as any)?.message || err || '');
   const causeCode = String((err as any)?.cause?.code || '');
-  const isNetErr =
-    /fetch failed|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|UND_ERR_CONNECT_TIMEOUT|timed out|AbortError/i.test(
-      `${msg} ${causeCode}`,
-    );
-  if (isNetErr) {
+  const isHardConnErr = /fetch failed|ECONNREFUSED|ENOTFOUND|UND_ERR_CONNECT_TIMEOUT/i.test(
+    `${msg} ${causeCode}`,
+  );
+  const isTimeoutErr = /ETIMEDOUT|timed out|AbortError/i.test(`${msg} ${causeCode}`);
+  if (isHardConnErr || (!process.env.VERCEL && isTimeoutErr)) {
     networkUnreachableUntil = Date.now() + 60_000;
+    return true;
   }
-  return isNetErr;
+  return false;
 }
 
 export async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -114,7 +115,17 @@ export async function generateStructuredJson<T>(params: {
   }
 
   const models = getModelChain(params.tier);
-  const timeoutMs = params.tier === 'safety' ? 2500 : params.tier === 'chat' ? 6000 : 9000;
+  const timeoutMs = process.env.VERCEL
+    ? params.tier === 'safety'
+      ? 6000
+      : params.tier === 'chat'
+        ? 22000
+        : 40000
+    : params.tier === 'safety'
+      ? 2500
+      : params.tier === 'chat'
+        ? 6000
+        : 9000;
   let lastErr: unknown = null;
 
   for (const model of models) {

@@ -261,6 +261,22 @@ export async function getRuntimeDb(ensureUserId?: string): Promise<{
   db: SupabaseClient;
   mode: 'supabase' | 'local-pglite';
 }> {
+  // Vercel 云端生产环境直接使用 Supabase PostgreSQL（避免只读文件系统与打包本地开发库）
+  if (process.env.VERCEL) {
+    if (!cachedDb) {
+      const sb = createServiceSupabase();
+      const { error } = await sb.from('user_profiles').select('user_id').limit(1);
+      if (error) {
+        throw new Error(
+          `Supabase 数据库连接异常（${error.message}），请确认已在 Vercel 配置 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY 且已执行迁移 SQL`,
+        );
+      }
+      cachedDb = sb;
+      usingLocalFallback = false;
+    }
+    return { db: cachedDb, mode: 'supabase' };
+  }
+
   if (!remoteReadyChecked) {
     remoteReadyChecked = true;
     try {
@@ -278,7 +294,8 @@ export async function getRuntimeDb(ensureUserId?: string): Promise<{
   }
 
   if (!cachedDb) {
-    const { PGlite } = await import('@electric-sql/pglite');
+    const pgliteSpecifier = '@electric-sql/' + 'pglite';
+    const { PGlite } = await import(pgliteSpecifier);
     const dataDir = path.resolve(process.cwd(), '.local-pgdata');
     const isInitialized = fs.existsSync(path.join(dataDir, 'PG_VERSION'));
     const pg = new PGlite(dataDir);

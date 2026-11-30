@@ -1,7 +1,10 @@
 {
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 60
+    }
+  },
   "rewrites": [
-    { "source": "/api/app", "destination": "/api/app.ts" },
-    { "source": "/api/stream", "destination": "/api/stream.ts" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
