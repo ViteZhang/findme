@@ -1214,8 +1214,21 @@ export function ConversationView({
   const [busyCardKey, setBusyCardKey] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [foldExpanded, setFoldExpanded] = useState(false);
+  const [thinkingSecs, setThinkingSecs] = useState(0);
   const streamEndRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (!isStreaming || streamingText) {
+      setThinkingSecs(0);
+      return;
+    }
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      setThinkingSecs(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isStreaming, streamingText]);
 
   useEffect(() => {
     streamEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -2309,11 +2322,24 @@ export function ConversationView({
               );
             })}
 
-            {/* 流式输出或三道刻痕思考态（绝不显示“正在输入…”文字） */}
+            {/* 流式输出或分阶段思考准备态 */}
             {isStreaming && (
               <div className={`coach${streamingText ? '' : ' thinking'}`}>
                 <CoachMark />
-                <p>{streamingText || '\u3000'}</p>
+                {streamingText ? (
+                  <p>{streamingText}</p>
+                ) : (
+                  <p className="thinking-status" role="status" aria-live="polite">
+                    <Loader2 size={14} className="spin" />
+                    <span>
+                      {thinkingSecs < 4
+                        ? '正在认真读你这段话，思考回应…'
+                        : thinkingSecs < 9
+                          ? '正在梳理经历里的关键细节，准备回复…'
+                          : '正在仔细琢磨追问角度，马上就好…'}
+                    </span>
+                  </p>
+                )}
               </div>
             )}
 

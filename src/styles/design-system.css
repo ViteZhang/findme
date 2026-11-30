@@ -256,6 +256,25 @@ a {
   animation: fmSpin 800ms linear infinite;
 }
 
+@keyframes fmThinkPulse {
+  0%, 100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.thinking-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--page-ink-2);
+  animation: fmThinkPulse 1.8s ease-in-out infinite;
+}
+
 .top-loading-wrap {
   position: fixed;
   top: 0;
