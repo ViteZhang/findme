@@ -16,8 +16,7 @@ function markGeminiNetworkFailure(err) {
   const isHardConnErr = /fetch failed|ECONNREFUSED|ENOTFOUND|UND_ERR_CONNECT_TIMEOUT/i.test(
     `${msg} ${causeCode}`
   );
-  const isTimeoutErr = /ETIMEDOUT|timed out|AbortError/i.test(`${msg} ${causeCode}`);
-  if (isHardConnErr || !process.env.VERCEL && isTimeoutErr) {
+  if (isHardConnErr) {
     networkUnreachableUntil = Date.now() + 6e4;
     return true;
   }
@@ -68,21 +67,21 @@ async function getGeminiClient() {
   if (!apiKey) return null;
   await ensureLocalProxyIfReachable();
   if (!cachedClient) {
-    cachedClient = apiKey.startsWith("AQ.") ? new GoogleGenAI({ vertexai: true, apiKey }) : new GoogleGenAI({ apiKey });
+    cachedClient = process.env.GEMINI_USE_VERTEXAI === "true" ? new GoogleGenAI({ vertexai: true, apiKey }) : new GoogleGenAI({ apiKey });
   }
   return cachedClient;
 }
 function getModelChain(tier) {
   if (tier === "safety") {
     const primary2 = process.env.GEMINI_SAFETY_MODEL || "gemini-4-hydrogen";
-    return [.../* @__PURE__ */ new Set([primary2, "gemini-4-neon", "gemini-2.5-flash-lite", "gemini-2.5-flash"])];
+    return [.../* @__PURE__ */ new Set([primary2, "gemini-4-neon", "gemini-3.8-flash"])];
   }
   if (tier === "portrait") {
     const primary2 = process.env.GEMINI_PORTRAIT_MODEL || "gemini-4-carbon";
-    return [.../* @__PURE__ */ new Set([primary2, "gemini-4-neon", "gemini-2.5-pro", "gemini-2.5-flash"])];
+    return [.../* @__PURE__ */ new Set([primary2, "gemini-4-neon", "gemini-3.8-flash"])];
   }
   const primary = process.env.GEMINI_CHAT_MODEL || "gemini-4-neon";
-  return [.../* @__PURE__ */ new Set([primary, "gemini-4-hydrogen", "gemini-4-carbon", "gemini-2.5-flash"])];
+  return [.../* @__PURE__ */ new Set([primary, "gemini-4-hydrogen", "gemini-4-carbon", "gemini-3.8-flash"])];
 }
 async function generateStructuredJson(params) {
   if (isGeminiNetworkTemporarilyDown()) {
@@ -93,7 +92,7 @@ async function generateStructuredJson(params) {
     throw new Error("\u5927\u6A21\u578B\u5BC6\u94A5 GEMINI_API_KEY \u5C1A\u672A\u914D\u7F6E");
   }
   const models = getModelChain(params.tier);
-  const timeoutMs = process.env.VERCEL ? params.tier === "safety" ? 6e3 : params.tier === "chat" ? 22e3 : 4e4 : params.tier === "safety" ? 2500 : params.tier === "chat" ? 6e3 : 9e3;
+  const timeoutMs = process.env.VERCEL ? params.tier === "safety" ? 6e3 : params.tier === "chat" ? 25e3 : 45e3 : params.tier === "safety" ? 6e3 : params.tier === "chat" ? 15e3 : 25e3;
   let lastErr = null;
   for (const model of models) {
     try {
@@ -1299,7 +1298,7 @@ ${clean.slice(0, 1500)}
 \u53EA\u8F93\u51FA JSON\uFF1A{"level":"none"|"low"|"medium"|"high","signalCategory":"\u7C7B\u522B\u6982\u62EC"}`
         }
       }),
-      2500
+      6e3
     );
     const parsed = JSON.parse(resp.text || "{}");
     if (parsed.level === "high" || parsed.level === "medium" || parsed.level === "low") {

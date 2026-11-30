@@ -15,8 +15,7 @@ export function markGeminiNetworkFailure(err: unknown): boolean {
   const isHardConnErr = /fetch failed|ECONNREFUSED|ENOTFOUND|UND_ERR_CONNECT_TIMEOUT/i.test(
     `${msg} ${causeCode}`,
   );
-  const isTimeoutErr = /ETIMEDOUT|timed out|AbortError/i.test(`${msg} ${causeCode}`);
-  if (isHardConnErr || (!process.env.VERCEL && isTimeoutErr)) {
+  if (isHardConnErr) {
     networkUnreachableUntil = Date.now() + 60_000;
     return true;
   }
@@ -72,9 +71,11 @@ export async function getGeminiClient(): Promise<GoogleGenAI | null> {
   if (!apiKey) return null;
   await ensureLocalProxyIfReachable();
   if (!cachedClient) {
-    cachedClient = apiKey.startsWith('AQ.')
-      ? new GoogleGenAI({ vertexai: true, apiKey })
-      : new GoogleGenAI({ apiKey });
+    // 仅当显式配置 GEMINI_USE_VERTEXAI=true 时走 Vertex AI；默认走 Gemini Developer API (AI Studio)
+    cachedClient =
+      process.env.GEMINI_USE_VERTEXAI === 'true'
+        ? new GoogleGenAI({ vertexai: true, apiKey })
+        : new GoogleGenAI({ apiKey });
   }
   return cachedClient;
 }
@@ -82,14 +83,14 @@ export async function getGeminiClient(): Promise<GoogleGenAI | null> {
 export function getModelChain(tier: 'safety' | 'chat' | 'portrait'): string[] {
   if (tier === 'safety') {
     const primary = process.env.GEMINI_SAFETY_MODEL || 'gemini-4-hydrogen';
-    return [...new Set([primary, 'gemini-4-neon', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'])];
+    return [...new Set([primary, 'gemini-4-neon', 'gemini-3.8-flash'])];
   }
   if (tier === 'portrait') {
     const primary = process.env.GEMINI_PORTRAIT_MODEL || 'gemini-4-carbon';
-    return [...new Set([primary, 'gemini-4-neon', 'gemini-2.5-pro', 'gemini-2.5-flash'])];
+    return [...new Set([primary, 'gemini-4-neon', 'gemini-3.8-flash'])];
   }
   const primary = process.env.GEMINI_CHAT_MODEL || 'gemini-4-neon';
-  return [...new Set([primary, 'gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-2.5-flash'])];
+  return [...new Set([primary, 'gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-3.8-flash'])];
 }
 
 export interface StructuredGenResult<T> {
@@ -119,13 +120,13 @@ export async function generateStructuredJson<T>(params: {
     ? params.tier === 'safety'
       ? 6000
       : params.tier === 'chat'
-        ? 22000
-        : 40000
+        ? 25000
+        : 45000
     : params.tier === 'safety'
-      ? 2500
+      ? 6000
       : params.tier === 'chat'
-        ? 6000
-        : 9000;
+        ? 15000
+        : 25000;
   let lastErr: unknown = null;
 
   for (const model of models) {

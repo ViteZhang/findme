@@ -105,7 +105,7 @@ export async function evaluateSafety(
 只输出 JSON：{"level":"none"|"low"|"medium"|"high","signalCategory":"类别概括"}`,
         },
       }),
-      2500,
+      6000,
     );
 
     const parsed = JSON.parse(resp.text || '{}');
