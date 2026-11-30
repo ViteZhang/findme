@@ -43,6 +43,7 @@ export function computeHomeStateKind(state: any): HomeStateKind {
 export function HomeView({
   state,
   onStartChat,
+  onResumeGoalSetup,
   onOpenClue,
   onOpenAllClues,
   onOpenUploadModal,
@@ -55,6 +56,7 @@ export function HomeView({
 }: {
   state: any;
   onStartChat: (opts?: { starterPrompt?: string; mode?: '高光' | '低谷' | '日常'; focusClueId?: string; conversationId?: string }) => void;
+  onResumeGoalSetup: () => void;
   onOpenClue: (clueId: string) => void;
   onOpenAllClues: () => void;
   onOpenUploadModal: () => void;
@@ -210,10 +212,15 @@ export function HomeView({
 
   const hStories = state.progress?.counters?.highlight_stories || 0;
   const lStories = state.progress?.counters?.low_stories || 0;
+  const goalDone = state.progress?.modules?.goal_setup?.status === 'completed';
+  const goalConv = (state.conversations || []).find(
+    (c: any) => c.skill === '目标设定' && c.status === '进行中',
+  );
+  const goalStep = Math.min(5, Math.max(1, Number(goalConv?.context?.step || 1)));
   const valuesDone = state.progress?.modules?.values?.status === 'completed';
   const totalStories = (state.stories || []).length;
   const progressDoneCount =
-    (state.progress?.modules?.goal_setup?.status === 'completed' ? 1 : 0) +
+    (goalDone ? 1 : 0) +
     (hStories >= 3 && lStories >= 2 ? 1 : 0) +
     (valuesDone ? 1 : 0) +
     ((state.assessments || []).some((a: any) => a.counts_as_evidence) ? 1 : 0) +
@@ -282,6 +289,35 @@ export function HomeView({
       </header>
 
       <div className="home-wrap">
+        {!goalDone && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              padding: '12px 16px',
+              borderRadius: 12,
+              background: 'var(--page-accent-50)',
+              border: '1px solid var(--page-line-2)',
+              fontSize: 14,
+              color: 'var(--page-ink)',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span>
+              目标设定还未完成（第 {goalStep} / 5 步），先花 2 分钟定好方向和沟通方式
+            </span>
+            <button
+              type="button"
+              className="btn btn-p btn-sm"
+              onClick={onResumeGoalSetup}
+            >
+              继续目标设定
+            </button>
+          </div>
+        )}
+
         {showReminderNudge && (
           <div
             style={{
@@ -316,7 +352,18 @@ export function HomeView({
             {homeKind === 'S1' && (
               <>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                  <span className="tag">目标：{state.profile?.goal || '探索优劣势'}</span>
+                  {goalDone ? (
+                    <span className="tag">目标：{state.profile?.goal || '探索优劣势'}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="tag dash"
+                      style={{ cursor: 'pointer', background: 'transparent' }}
+                      onClick={onResumeGoalSetup}
+                    >
+                      目标：尚未设定 · 点击继续
+                    </button>
+                  )}
                 </div>
                 <h1>从一件让你觉得「这才是我」的事开始</h1>
                 <p className="lead">
@@ -908,19 +955,27 @@ export function HomeView({
             </div>
 
             <ul className="steps-list">
-              <li>
-                <span className="dot done" />
+              <li
+                className={!goalDone ? 'cur' : ''}
+                style={{ cursor: 'pointer' }}
+                onClick={() => (goalDone ? onOpenSettingsTab('profile') : onResumeGoalSetup())}
+              >
+                <span className={`dot ${goalDone ? 'done' : 'cur'}`} />
                 <span>目标设定</span>
                 <span className="st mono">
-                  {state.profile?.consented_at ? String(state.profile.consented_at).slice(5, 10) : '完成'}
+                  {goalDone
+                    ? state.profile?.consented_at
+                      ? String(state.profile.consented_at).slice(5, 10)
+                      : '已完成'
+                    : `继续（${goalStep}/5）`}
                 </span>
               </li>
               <li
-                className={hStories < 3 || lStories < 2 ? 'cur' : ''}
+                className={goalDone && (hStories < 3 || lStories < 2) ? 'cur' : ''}
                 style={{ cursor: 'pointer' }}
                 onClick={() => onStartChat({ mode: hStories >= 3 ? '低谷' : '高光' })}
               >
-                <span className={`dot ${hStories >= 3 && lStories >= 2 ? 'done' : 'cur'}`} />
+                <span className={`dot ${hStories >= 3 && lStories >= 2 ? 'done' : goalDone ? 'cur' : ''}`} />
                 <span>经历挖掘</span>
                 <span className="st mono">
                   {totalStories === 0 ? '0 个故事' : `高光 ${hStories} · 低谷 ${lStories}`}

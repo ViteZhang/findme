@@ -1575,6 +1575,7 @@ export function ConversationView({
             )}
 
             {visibleMessages.map((msg: any, mIdx: number) => {
+              const isLatestMsg = mIdx === visibleMessages.length - 1;
               const showResumeRule =
                 mIdx === visibleMessages.length - 2 &&
                 visibleMessages.length >= 4 &&
@@ -1851,14 +1852,16 @@ export function ConversationView({
 
                         // 4) 目标设定：4 个期待结果选项卡
                         if (card.type === 'goal_options') {
+                          const canClick = isLatestMsg && !isStreaming;
                           return (
-                            <div key={cardKey} className="inl">
+                            <div key={cardKey} className="inl" style={{ opacity: canClick ? 1 : 0.6 }}>
                               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                                 {(card.options || []).map((opt: string) => (
                                   <button
                                     key={opt}
                                     type="button"
-                                    onClick={() => onSendMessage(opt)}
+                                    disabled={!canClick}
+                                    onClick={() => canClick && onSendMessage(opt)}
                                     style={{
                                       textAlign: 'left',
                                       padding: '12px 14px',
@@ -1866,16 +1869,18 @@ export function ConversationView({
                                       border: '1px solid var(--page-line-2)',
                                       background: 'var(--page-surface)',
                                       fontSize: 14,
-                                      cursor: 'pointer',
+                                      cursor: canClick ? 'pointer' : 'default',
                                     }}
                                   >
                                     {opt}
                                   </button>
                                 ))}
                               </div>
-                              <span className="mono" style={{ display: 'block', marginTop: 8 }}>
-                                点击选择，也可以在下方直接输入你自己的想法
-                              </span>
+                              {canClick && (
+                                <span className="mono" style={{ display: 'block', marginTop: 8 }}>
+                                  点击选择，也可以在下方直接输入你自己的想法
+                                </span>
+                              )}
                             </div>
                           );
                         }
@@ -1965,13 +1970,20 @@ export function ConversationView({
 
                         // 6) 快捷回复组（最多 3 个）
                         if (card.type === 'quick_replies') {
+                          const canClick = isLatestMsg && !isStreaming;
                           return (
-                            <div key={cardKey} className="inl" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <div
+                              key={cardKey}
+                              className="inl"
+                              style={{ display: 'flex', gap: 8, flexWrap: 'wrap', opacity: canClick ? 1 : 0.6 }}
+                            >
                               {(card.options || []).slice(0, 3).map((opt: string) => (
                                 <button
                                   key={opt}
                                   type="button"
+                                  disabled={!canClick}
                                   onClick={() => {
+                                    if (!canClick) return;
                                     if (opt === '今天先到这里') onBack();
                                     else if (opt === '结束本次并看小结') onFinishSession();
                                     else onSendMessage(opt);
@@ -1983,7 +1995,7 @@ export function ConversationView({
                                     border: '1px solid var(--page-line-2)',
                                     background: 'var(--page-surface)',
                                     fontSize: 13,
-                                    cursor: 'pointer',
+                                    cursor: canClick ? 'pointer' : 'default',
                                   }}
                                 >
                                   {opt}
@@ -2289,13 +2301,28 @@ export function ConversationView({
                       handleSend();
                     }
                   }}
-                  placeholder={
-                    isSafetyPaused
-                      ? '想说什么都可以'
-                      : conversation?.status === '已结束'
-                        ? '这次已经结束。想补充什么，可以接着说'
-                        : '回答，或者直接点上面的按钮'
-                  }
+                  placeholder={(() => {
+                    if (isSafetyPaused) return '想说什么都可以';
+                    if (conversation?.status === '已结束') {
+                      return '这次已经结束。想补充什么，可以接着说';
+                    }
+                    const latestMsg = !isStreaming ? messages[messages.length - 1] : null;
+                    const hasActionButtons =
+                      latestMsg?.role === 'coach' &&
+                      (latestMsg.inline_cards || []).some((c: any) => {
+                        if (c.type === 'goal_options' || c.type === 'quick_replies') return true;
+                        if (c.type === 'energy_score_picker' && c.selected == null) return true;
+                        if (c.type === 'goal_summary' && c.status !== 'confirmed') return true;
+                        if (c.type === 'clue_card' && (!c.status || c.status === 'pending')) return true;
+                        if (c.type === 'merge_notice' && c.mode === 'ask' && c.status === 'pending') return true;
+                        return false;
+                      });
+                    if (hasActionButtons) return '回答，或者直接点上面的按钮';
+                    if (skill === '目标设定') return '直接写下你的想法…';
+                    if (skill === '经历挖掘') return '说说当时的经过或细节…';
+                    if (skill === '能量打卡') return '简单写一句就行…';
+                    return '写下你的回答…';
+                  })()}
                 />
                 <div className="tools">
                   <button

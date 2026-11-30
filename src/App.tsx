@@ -3,7 +3,9 @@ import {
   Activity,
   BookOpen,
   Compass,
+  Flag,
   Home,
+  MessageSquare,
   Settings,
   UserCheck,
   WifiOff,
@@ -370,6 +372,11 @@ export function App() {
   const recentStories = (workspaceState.stories || []).slice(0, 5);
   const nickname = workspaceState.profile?.nickname || userEmail.split('@')[0] || '探索者';
   const isInConversation = currentRoute.name === 'conversation';
+  const goalSetupDone = workspaceState.progress?.modules?.goal_setup?.status === 'completed';
+  const ongoingConversation =
+    (workspaceState.conversations || []).find(
+      (c: any) => c.status === '进行中' && c.skill !== '目标设定',
+    ) || null;
 
   const handleClueAction = async (payload: Record<string, any>, toastText?: string) => {
     const res = await callAppAction('clue_action', payload);
@@ -443,6 +450,34 @@ export function App() {
                 </span>
               )}
             </button>
+
+            {!goalSetupDone && (
+              <button
+                type="button"
+                className={`nav-link${isInConversation && activeConv?.skill === '目标设定' ? ' on' : ''}`}
+                onClick={() => openConversation({ skill: '目标设定' })}
+                title="继续目标设定"
+              >
+                <Flag size={17} />
+                <span className="nav-label">目标设定</span>
+                <span className="mono n">继续</span>
+              </button>
+            )}
+
+            {goalSetupDone && ongoingConversation && (
+              <button
+                type="button"
+                className={`nav-link${
+                  isInConversation && activeConv?.id === ongoingConversation.id ? ' on' : ''
+                }`}
+                onClick={() => openConversation({ conversationId: ongoingConversation.id })}
+                title={`继续：${ongoingConversation.title || ongoingConversation.skill}`}
+              >
+                <MessageSquare size={17} />
+                <span className="nav-label">进行中对话</span>
+                <span className="mono n">继续</span>
+              </button>
+            )}
           </nav>
 
           <div className="slab">最近故事</div>
@@ -511,6 +546,7 @@ export function App() {
             <HomeView
               state={workspaceState}
               onStartChat={(opts) => openConversation(opts)}
+              onResumeGoalSetup={() => openConversation({ skill: '目标设定' })}
               onOpenClue={(clueId) => pushRoute({ name: 'clue_detail', clueId })}
               onOpenAllClues={() => replaceTopTab({ name: 'clues' })}
               onOpenUploadModal={() => setUploadModalOpen(true)}
