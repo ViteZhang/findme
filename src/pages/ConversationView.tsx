@@ -10,6 +10,7 @@ import {
   FileText,
   GripVertical,
   LifeBuoy,
+  Loader2,
   PanelRight,
   Paperclip,
   Pause,
@@ -1206,6 +1207,7 @@ export function ConversationView({
   const [editingCardKey, setEditingCardKey] = useState<string | null>(null);
   const [editingCardValue, setEditingCardValue] = useState('');
   const [editingGoalFields, setEditingGoalFields] = useState<Record<string, any> | null>(null);
+  const [busyCardKey, setBusyCardKey] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [foldExpanded, setFoldExpanded] = useState(false);
   const streamEndRef = useRef<HTMLDivElement | null>(null);
@@ -1943,18 +1945,31 @@ export function ConversationView({
                                   <button
                                     type="button"
                                     className="btn btn-p btn-sm"
+                                    disabled={busyCardKey === cardKey}
                                     onClick={async () => {
-                                      await onCardAction(msg.id, cIdx, 'confirm', { fields });
-                                      setEditingGoalFields(null);
-                                      onBack();
+                                      setBusyCardKey(cardKey);
+                                      try {
+                                        await onCardAction(msg.id, cIdx, 'confirm', { fields });
+                                        setEditingGoalFields(null);
+                                        onBack();
+                                      } finally {
+                                        setBusyCardKey(null);
+                                      }
                                     }}
                                   >
-                                    对，开始
+                                    {busyCardKey === cardKey ? (
+                                      <>
+                                        <Loader2 size={13} className="spin" /> 保存中…
+                                      </>
+                                    ) : (
+                                      '对，开始'
+                                    )}
                                   </button>
                                   {!editingGoalFields && (
                                     <button
                                       type="button"
                                       className="btn btn-s btn-sm"
+                                      disabled={busyCardKey === cardKey}
                                       onClick={() => setEditingGoalFields({ ...fields })}
                                     >
                                       有一条要改
@@ -2336,12 +2351,12 @@ export function ConversationView({
                   <VoiceMicButton onTranscript={(t) => setDraftText((prev) => `${prev}${t}`)} />
                   <button
                     type="button"
-                    className={`ibtn${!draftText.trim() ? ' off' : ''}`}
-                    disabled={!draftText.trim()}
+                    className={`ibtn${!draftText.trim() || isStreaming ? ' off' : ''}`}
+                    disabled={!draftText.trim() || isStreaming}
                     onClick={handleSend}
                     aria-label="发送"
                   >
-                    <ArrowUp size={16} />
+                    {isStreaming ? <Loader2 size={15} className="spin" /> : <ArrowUp size={16} />}
                   </button>
                 </div>
               </div>

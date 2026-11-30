@@ -5,6 +5,7 @@ import {
   Compass,
   Flag,
   Home,
+  Loader2,
   MessageSquare,
   Settings,
   UserCheck,
@@ -75,11 +76,22 @@ export function App() {
 
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; undoId?: string | null } | null>(null);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
+  const [justCompletedGoal, setJustCompletedGoal] = useState(false);
   const [isOffline, setIsOffline] = useState<boolean>(
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
   const toastTimerRef = useRef<number | null>(null);
   const notifiedDateRef = useRef<string>('');
+
+  const runWithBusy = async <T,>(label: string, fn: () => Promise<T>): Promise<T> => {
+    setBusyLabel(label);
+    try {
+      return await fn();
+    } finally {
+      setBusyLabel(null);
+    }
+  };
 
   const showToast = (text: string, undoId?: string | null) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -215,13 +227,22 @@ export function App() {
     conversationId?: string;
     forceNew?: boolean;
   }) => {
-    const res = await callAppAction('start_conversation', {
-      skill: opts?.skill || '经历挖掘',
-      mode: opts?.mode,
-      focusClueId: opts?.focusClueId,
-      conversationId: opts?.conversationId,
-      forceNew: opts?.forceNew,
-    });
+    if (busyLabel) return;
+    const label =
+      opts?.skill === '目标设定'
+        ? '正在打开目标设定…'
+        : opts?.starterPrompt
+          ? '正在进入对话…'
+          : '正在加载对话…';
+    const res = await runWithBusy(label, () =>
+      callAppAction('start_conversation', {
+        skill: opts?.skill || '经历挖掘',
+        mode: opts?.mode,
+        focusClueId: opts?.focusClueId,
+        conversationId: opts?.conversationId,
+        forceNew: opts?.forceNew,
+      }),
+    );
     setActiveConv(res.conversation);
     setActiveMessages(res.messages || []);
     setWorkspaceState(res.state);
@@ -373,13 +394,34 @@ export function App() {
   const nickname = workspaceState.profile?.nickname || userEmail.split('@')[0] || '探索者';
   const isInConversation = currentRoute.name === 'conversation';
   const goalSetupDone = workspaceState.progress?.modules?.goal_setup?.status === 'completed';
+  // 仅当存在真正聊过内容的未结束会话时才在侧栏显示续聊入口，避免空壳会话与首页新故事入口冲突
   const ongoingConversation =
-    (workspaceState.conversations || []).find(
-      (c: any) => c.status === '进行中' && c.skill !== '目标设定',
-    ) || null;
+    (workspaceState.conversations || []).find((c: any) => {
+      if (c.status !== '进行中' || c.skill === '目标设定') return false;
+      if (c.skill === '经历挖掘') {
+        return Number(c.context?.turnCount || 0) > 0;
+      }
+      if (c.skill === '价值观澄清') {
+        const latestVal = workspaceState.valueRankings?.[0];
+        return (
+          workspaceState.progress?.modules?.values?.status !== 'completed' &&
+          Boolean(latestVal?.shortlist?.length)
+        );
+      }
+      if (c.skill === '安全陪伴') {
+        return Boolean(workspaceState.progress?.paused_by_safety);
+      }
+      return false;
+    }) || null;
+
+  const ongoingConvLabel = ongoingConversation
+    ? ongoingConversation.skill === '经历挖掘'
+      ? `继续：${ongoingConversation.mode || '高光'}故事`
+      : `继续：${ongoingConversation.skill}`
+    : '';
 
   const handleClueAction = async (payload: Record<string, any>, toastText?: string) => {
-    const res = await callAppAction('clue_action', payload);
+    const res = await runWithBusy('正在更新线索…', () => callAppAction('clue_action', payload));
     setWorkspaceState(res.state);
     if (toastText) {
       showToast(toastText, res.toastUndoId);
@@ -388,6 +430,17 @@ export function App() {
 
   return (
     <>
+      {busyLabel && (
+        <>
+          <div className="top-loading-wrap" aria-hidden="true">
+            <div className="top-loading-bar" />
+          </div>
+          <div className="busy-pill" role="status" aria-live="polite">
+            <Loader2 size={13} className="spin" />
+            <span>{busyLabel}</span>
+          </div>
+        </>
+      )}
       <div
         className="app-shell"
         style={isInConversation ? { paddingBottom: 0 } : undefined}
@@ -471,10 +524,10 @@ export function App() {
                   isInConversation && activeConv?.id === ongoingConversation.id ? ' on' : ''
                 }`}
                 onClick={() => openConversation({ conversationId: ongoingConversation.id })}
-                title={`继续：${ongoingConversation.title || ongoingConversation.skill}`}
+                title={ongoingConvLabel}
               >
                 <MessageSquare size={17} />
-                <span className="nav-label">进行中对话</span>
+                <span className="nav-label">{ongoingConvLabel}</span>
                 <span className="mono n">继续</span>
               </button>
             )}
@@ -545,6 +598,9 @@ export function App() {
           {currentRoute.name === 'home' && (
             <HomeView
               state={workspaceState}
+              justCompletedGoal={justCompletedGoal}
+              onDismissGoalBanner={() => setJustCompletedGoal(false)}
+              isBusy={Boolean(busyLabel)}
               onStartChat={(opts) => openConversation(opts)}
               onResumeGoalSetup={() => openConversation({ skill: '目标设定' })}
               onOpenClue={(clueId) => pushRoute({ name: 'clue_detail', clueId })}
@@ -555,7 +611,9 @@ export function App() {
                 pushRoute({ name: 'portrait', autoStart: Boolean(startGen) })
               }
               onQuickEnergyScore={async (score) => {
-                const res = await callAppAction('energy_save', { score });
+                const res = await runWithBusy('正在记录能量…', () =>
+                  callAppAction('energy_save', { score }),
+                );
                 setWorkspaceState(res.state);
                 showToast(`已记下今日精力 ${score} 分`);
               }}
@@ -605,14 +663,21 @@ export function App() {
                 setWorkspaceState(res.state);
               }}
               onCardAction={async (messageId, cardIndex, cardAction, payload) => {
-                const res = await callAppAction('respond_inline_card', {
-                  messageId,
-                  cardIndex,
-                  cardAction,
-                  payload,
-                });
+                const label = cardAction === 'confirm' ? '正在保存目标…' : '正在保存…';
+                const res = await runWithBusy(label, () =>
+                  callAppAction('respond_inline_card', {
+                    messageId,
+                    cardIndex,
+                    cardAction,
+                    payload,
+                  }),
+                );
                 setActiveMessages(res.messages || []);
                 setWorkspaceState(res.state);
+                if (cardAction === 'confirm') {
+                  setJustCompletedGoal(true);
+                  showToast('目标已记下 · 接下来选一个开头，讲你的第一个故事');
+                }
               }}
               onValuesAction={async (payload) => {
                 const res = await callAppAction('values_action', { payload });

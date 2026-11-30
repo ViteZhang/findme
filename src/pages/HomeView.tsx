@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowUp,
   Check,
   ChevronRight,
   Clock,
   CornerDownRight,
+  Loader2,
   Paperclip,
 } from 'lucide-react';
 import { GateBars, Tally, VoiceMicButton } from '../components/Primitives.tsx';
@@ -42,6 +43,9 @@ export function computeHomeStateKind(state: any): HomeStateKind {
 
 export function HomeView({
   state,
+  justCompletedGoal,
+  onDismissGoalBanner,
+  isBusy,
   onStartChat,
   onResumeGoalSetup,
   onOpenClue,
@@ -55,7 +59,10 @@ export function HomeView({
   onOpenAllStories,
 }: {
   state: any;
-  onStartChat: (opts?: { starterPrompt?: string; mode?: '高光' | '低谷' | '日常'; focusClueId?: string; conversationId?: string }) => void;
+  justCompletedGoal?: boolean;
+  onDismissGoalBanner?: () => void;
+  isBusy?: boolean;
+  onStartChat: (opts?: { starterPrompt?: string; mode?: '高光' | '低谷' | '日常'; focusClueId?: string; conversationId?: string }) => Promise<void> | void;
   onResumeGoalSetup: () => void;
   onOpenClue: (clueId: string) => void;
   onOpenAllClues: () => void;
@@ -68,7 +75,9 @@ export function HomeView({
   onOpenAllStories: () => void;
 }) {
   const [composerText, setComposerText] = useState('');
+  const [sendingQuick, setSendingQuick] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const homeKind = computeHomeStateKind(state);
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -102,11 +111,27 @@ export function HomeView({
   const showReminderNudge =
     (state.energyLogs || []).length > 0 && daysSinceLastLog >= 3 && !nudgeDismissed;
 
-  const submitQuickChat = () => {
-    if (!composerText.trim()) return;
+  const submitQuickChat = async () => {
+    if (!composerText.trim() || sendingQuick || isBusy) return;
     const text = composerText.trim();
-    setComposerText('');
-    onStartChat({ starterPrompt: text });
+    setSendingQuick(true);
+    try {
+      await onStartChat({ starterPrompt: text });
+      setComposerText('');
+    } finally {
+      setSendingQuick(false);
+    }
+  };
+
+  const applyStarterPrompt = (starter: string) => {
+    setComposerText(starter);
+    window.requestAnimationFrame(() => {
+      const el = composerRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(starter.length, starter.length);
+      }
+    });
   };
 
   const nicknameInitial = (state.profile?.nickname || 'W').slice(0, 1).toUpperCase();
@@ -311,10 +336,43 @@ export function HomeView({
             <button
               type="button"
               className="btn btn-p btn-sm"
+              disabled={isBusy}
               onClick={onResumeGoalSetup}
             >
               继续目标设定
             </button>
+          </div>
+        )}
+
+        {goalDone && totalStories === 0 && justCompletedGoal && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              padding: '12px 16px',
+              borderRadius: 12,
+              background: 'var(--page-accent-50)',
+              border: '1px solid var(--page-line-2)',
+              fontSize: 14,
+              color: 'var(--page-ink)',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span>
+              <b style={{ fontWeight: 500 }}>目标已设定好。</b>
+              接下来第一步：在下方输入一件让你觉得「这才是我」的事，或者直接点右侧任意一个「用这个开头」。
+            </span>
+            {onDismissGoalBanner && (
+              <button
+                type="button"
+                className="btn btn-t btn-sm"
+                onClick={onDismissGoalBanner}
+              >
+                知道了
+              </button>
+            )}
           </div>
         )}
 
@@ -433,8 +491,10 @@ export function HomeView({
             {/* 首页快捷输入框 */}
             <div className="comp" style={{ marginTop: 32 }}>
               <textarea
+                ref={composerRef}
                 rows={2}
                 value={composerText}
+                disabled={sendingQuick}
                 onChange={(e) => setComposerText(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
@@ -460,12 +520,12 @@ export function HomeView({
                 <VoiceMicButton onTranscript={(t) => setComposerText((prev) => `${prev}${t}`)} />
                 <button
                   type="button"
-                  className={`ibtn${!composerText.trim() ? ' off' : ''}`}
-                  disabled={!composerText.trim()}
+                  className={`ibtn${!composerText.trim() || sendingQuick ? ' off' : ''}`}
+                  disabled={!composerText.trim() || sendingQuick}
                   onClick={submitQuickChat}
                   aria-label="发送"
                 >
-                  <ArrowUp size={16} />
+                  {sendingQuick ? <Loader2 size={15} className="spin" /> : <ArrowUp size={16} />}
                 </button>
               </div>
             </div>
@@ -554,7 +614,7 @@ export function HomeView({
                       <button
                         type="button"
                         className="btn btn-s btn-sm"
-                        onClick={() => setComposerText(starter)}
+                        onClick={() => applyStarterPrompt(starter)}
                       >
                         用这个开头
                       </button>
