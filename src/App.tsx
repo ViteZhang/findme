@@ -749,18 +749,30 @@ export function App() {
                 }
               }}
               onValuesAction={async (payload) => {
-                const res = await callAppAction('values_action', { payload });
+                const labelMap: Record<string, string> = {
+                  init: '正在加载价值观澄清…',
+                  save_shortlist: '正在生成两难题…',
+                  answer_dilemma: '正在记下你的选择…',
+                  respond_inconsistency: '正在整理排序…',
+                  confirm_top5: '正在保存价值观 Top 5…',
+                };
+                const label = labelMap[payload?.kind] || '正在处理价值观澄清…';
+                const res = await runWithBusy(label, () =>
+                  callAppAction('values_action', { payload }),
+                );
                 setWorkspaceState(res.state);
                 return res;
               }}
               onAssessmentRespond={async (comparisonId, responseAction, userText) => {
                 if (!activeAssessment) return;
-                const res = await callAppAction('assessment_respond', {
-                  assessmentId: activeAssessment.id,
-                  comparisonId,
-                  responseAction,
-                  userText,
-                });
+                const res = await runWithBusy('正在记录你的反馈…', () =>
+                  callAppAction('assessment_respond', {
+                    assessmentId: activeAssessment.id,
+                    comparisonId,
+                    responseAction,
+                    userText,
+                  }),
+                );
                 setActiveAssessment(res.assessment);
                 setWorkspaceState(res.state);
                 return res;

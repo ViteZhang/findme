@@ -45,7 +45,15 @@ function ValuesInteractiveStream({
   );
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [coachHint, setCoachHint] = useState<string>('');
-  const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
+  const busy = Boolean(busyLabel);
+  const streamEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (busyLabel) {
+      streamEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [busyLabel]);
 
   useEffect(() => {
     if (!latestRanking) {
@@ -86,12 +94,12 @@ function ValuesInteractiveStream({
   };
 
   const submitShortlist = async () => {
-    setBusy(true);
+    setBusyLabel('正在根据你选的 10 个词生成两难题…');
     try {
       const res = await onValuesAction({ kind: 'save_shortlist', shortlist: selectedWords });
       if (res?.coachMessage) setCoachHint(res.coachMessage);
     } finally {
-      setBusy(false);
+      setBusyLabel(null);
     }
   };
 
@@ -100,8 +108,14 @@ function ValuesInteractiveStream({
   const completedDilemmas = tradeoffs.filter((t: any) => t.skipped || t.choice !== null);
 
   const submitDilemmaAnswer = async (opts: { bothImportant?: boolean; skipAfterHesitate?: boolean }) => {
-    if (!latestRanking || !activeDilemma) return;
-    setBusy(true);
+    if (!latestRanking || !activeDilemma || busy) return;
+    setBusyLabel(
+      opts.skipAfterHesitate
+        ? '正在跳过这道题并准备下一题…'
+        : opts.bothImportant
+          ? '正在记录你的犹豫并给出提示…'
+          : '正在记下你的选择并准备下一题…',
+    );
     try {
       const res = await onValuesAction({
         kind: 'answer_dilemma',
@@ -118,7 +132,37 @@ function ValuesInteractiveStream({
         setReasonText('');
       }
     } finally {
-      setBusy(false);
+      setBusyLabel(null);
+    }
+  };
+
+  const submitInconsistencyResponse = async (agreed: boolean) => {
+    if (!latestRanking || busy) return;
+    setBusyLabel('正在记录你的想法并整理排序…');
+    try {
+      const res = await onValuesAction({
+        kind: 'respond_inconsistency',
+        rankingId: latestRanking.id,
+        agreed,
+      });
+      if (res?.coachMessage) setCoachHint(res.coachMessage);
+    } finally {
+      setBusyLabel(null);
+    }
+  };
+
+  const submitConfirmTop5 = async () => {
+    if (!latestRanking || busy) return;
+    setBusyLabel('正在保存你的价值观 Top 5…');
+    try {
+      const res = await onValuesAction({
+        kind: 'confirm_top5',
+        rankingId: latestRanking.id,
+        top5: top5List,
+      });
+      if (res?.coachMessage) setCoachHint(res.coachMessage);
+    } finally {
+      setBusyLabel(null);
     }
   };
 
@@ -213,7 +257,12 @@ function ValuesInteractiveStream({
                       disabled={selectedWords.length !== 10 || busy}
                       onClick={submitShortlist}
                     >
-                      {selectedWords.length === 10 ? '继续进入两难取舍' : `选满 10 个后继续`}
+                      {busy && <Loader2 size={14} className="spin" />}
+                      {busy
+                        ? '正在生成两难题…'
+                        : selectedWords.length === 10
+                          ? '继续进入两难取舍'
+                          : '选满 10 个后继续'}
                     </button>
                   </div>
                 </div>
@@ -364,27 +413,16 @@ function ValuesInteractiveStream({
                   type="button"
                   className="btn btn-s btn-sm"
                   disabled={busy}
-                  onClick={() =>
-                    onValuesAction({
-                      kind: 'respond_inconsistency',
-                      rankingId: latestRanking.id,
-                      agreed: true,
-                    })
-                  }
+                  onClick={() => submitInconsistencyResponse(true)}
                 >
+                  {busy && <Loader2 size={14} className="spin" />}
                   好像是的，我确实挺在意评价
                 </button>
                 <button
                   type="button"
                   className="btn btn-s btn-sm"
                   disabled={busy}
-                  onClick={() =>
-                    onValuesAction({
-                      kind: 'respond_inconsistency',
-                      rankingId: latestRanking.id,
-                      agreed: false,
-                    })
-                  }
+                  onClick={() => submitInconsistencyResponse(false)}
                 >
                   不是，被认可只是顺带的
                 </button>
@@ -483,15 +521,10 @@ function ValuesInteractiveStream({
                       type="button"
                       className={`btn ${missingDefinitions === 0 ? 'btn-p' : 'btn-x'} btn-sm`}
                       disabled={missingDefinitions > 0 || busy}
-                      onClick={() =>
-                        onValuesAction({
-                          kind: 'confirm_top5',
-                          rankingId: latestRanking.id,
-                          top5: top5List,
-                        })
-                      }
+                      onClick={submitConfirmTop5}
                     >
-                      确认这个顺序
+                      {busy && <Loader2 size={14} className="spin" />}
+                      {busy ? '正在保存…' : '确认这个顺序'}
                     </button>
                   </div>
                 </div>
@@ -544,6 +577,16 @@ function ValuesInteractiveStream({
               </div>
             </div>
           )}
+          {busyLabel && (
+            <div className="coach thinking">
+              <CoachMark />
+              <p className="thinking-status" role="status" aria-live="polite">
+                <Loader2 size={14} className="spin" />
+                <span>{busyLabel}</span>
+              </p>
+            </div>
+          )}
+          <div ref={streamEndRef} />
         </div>
 
         {/* 价值观底部输入框（选词阶段添加自定义词 / 两难题输入理由） */}
@@ -553,6 +596,7 @@ function ValuesInteractiveStream({
               <div className="comp">
                 <textarea
                   rows={1}
+                  disabled={busy}
                   value={step === 'shortlist' ? customWord : reasonText}
                   onChange={(e) =>
                     step === 'shortlist'
@@ -562,16 +606,19 @@ function ValuesInteractiveStream({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
+                      if (busy) return;
                       if (step === 'shortlist') addCustomWord();
                       else if (pendingChoice) submitDilemmaAnswer({});
                     }
                   }}
                   placeholder={
-                    step === 'shortlist'
-                      ? '也可以输入不在列表里的词，按回车加入'
-                      : pendingChoice
-                        ? '用一句话说说为什么选它（若说不上来也可直接点右侧发送）'
-                        : '请先在上方点击选择 A 或 B'
+                    busy
+                      ? '正在提交，请稍候…'
+                      : step === 'shortlist'
+                        ? '也可以输入不在列表里的词，按回车加入'
+                        : pendingChoice
+                          ? '用一句话说说为什么选它（若说不上来也可直接点右侧发送）'
+                          : '请先在上方点击选择 A 或 B'
                   }
                 />
                 <div className="tools">
@@ -585,14 +632,23 @@ function ValuesInteractiveStream({
                   <button
                     type="button"
                     className={`ibtn${
-                      step === 'shortlist' ? (!customWord.trim() ? ' off' : '') : !pendingChoice ? ' off' : ''
+                      busy
+                        ? ' off'
+                        : step === 'shortlist'
+                          ? !customWord.trim()
+                            ? ' off'
+                            : ''
+                          : !pendingChoice
+                            ? ' off'
+                            : ''
                     }`}
-                    disabled={step === 'shortlist' ? !customWord.trim() : !pendingChoice || busy}
+                    disabled={busy || (step === 'shortlist' ? !customWord.trim() : !pendingChoice)}
                     onClick={() =>
                       step === 'shortlist' ? addCustomWord() : submitDilemmaAnswer({})
                     }
+                    aria-label={busy ? '正在提交' : '发送'}
                   >
-                    <ArrowUp size={16} />
+                    {busy ? <Loader2 size={16} className="spin" /> : <ArrowUp size={16} />}
                   </button>
                 </div>
               </div>
@@ -616,7 +672,13 @@ function ValuesInteractiveStream({
             </li>
             <li style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--page-line)', fontSize: 13 }}>
               <span>排序与定义</span>
-              <span className="mono">{step === 'completed' ? '5 / 5' : `${5 - missingDefinitions} / 5`}</span>
+              <span className="mono">
+                {step === 'completed'
+                  ? '5 / 5'
+                  : step === 'ranking'
+                    ? `${top5List.length - missingDefinitions} / ${top5List.length || 5}`
+                    : '0 / 5'}
+              </span>
             </li>
           </ul>
         </div>
