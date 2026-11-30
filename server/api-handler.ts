@@ -763,42 +763,56 @@ export async function handleStreamApi(req: IncomingMessage, res: ServerResponse)
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.write(': connected\n\n');
+
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        // ignore closed socket
+      }
+    }, 5000);
 
     const writeEvent = (event: string, data: unknown) => {
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
-    const turnResult = await processUserTurn(
-      db,
-      identity.userId,
-      {
-        conversationId: String(body.conversationId || ''),
-        text: String(body.text || ''),
-        skipLowTopic: Boolean(body.skipLowTopic),
-        regenerate: Boolean(body.regenerate),
-      },
-      (chunk) => {
-        writeEvent('chunk', { text: chunk });
-      },
-    );
+    try {
+      const turnResult = await processUserTurn(
+        db,
+        identity.userId,
+        {
+          conversationId: String(body.conversationId || ''),
+          text: String(body.text || ''),
+          skipLowTopic: Boolean(body.skipLowTopic),
+          regenerate: Boolean(body.regenerate),
+        },
+        (chunk) => {
+          writeEvent('chunk', { text: chunk });
+        },
+      );
 
-    const { data: msgRows } = await db
-      .from('messages')
-      .select('*')
-      .eq('user_id', identity.userId)
-      .eq('conversation_id', turnResult.conversation.id)
-      .order('seq', { ascending: true });
+      const { data: msgRows } = await db
+        .from('messages')
+        .select('*')
+        .eq('user_id', identity.userId)
+        .eq('conversation_id', turnResult.conversation.id)
+        .order('seq', { ascending: true });
 
-    const state = await getFullWorkspaceState(db, identity.userId);
+      const state = await getFullWorkspaceState(db, identity.userId);
 
-    writeEvent('complete', {
-      conversation: turnResult.conversation,
-      messages: (msgRows || []).map(decodeMessageRow),
-      safetyTriggered: turnResult.safetyTriggered || 'none',
-      completedGoalSetup: Boolean(turnResult.completedGoalSetup),
-      state,
-    });
-    res.end();
+      writeEvent('complete', {
+        conversation: turnResult.conversation,
+        messages: (msgRows || []).map(decodeMessageRow),
+        safetyTriggered: turnResult.safetyTriggered || 'none',
+        completedGoalSetup: Boolean(turnResult.completedGoalSetup),
+        state,
+      });
+      res.end();
+    } finally {
+      clearInterval(heartbeat);
+    }
   } catch (err: any) {
     if (!res.headersSent) {
       return sendJson(res, err?.statusCode || 400, { error: err?.message || '对话生成失败' });

@@ -273,6 +273,82 @@ export async function startOrResumeConversation(
   };
 }
 
+const VALID_CLUE_TYPES: ClueType[] = [
+  '优势候选',
+  '习得技能',
+  '短板候选',
+  '价值观',
+  '能量来源',
+  '能量消耗',
+  '行为模式',
+  '盲点',
+  '不一致',
+];
+const VALID_DIMENSIONS: DimensionType[] = ['性格', '能力', '价值观', '能量', '关系', '盲点'];
+const VALID_DOMAINS = ['学业', '工作', '家庭', '社交', '兴趣', '其他'] as const;
+const VALID_STRENGTHS: EvidenceStrength[] = ['弱', '中', '强'];
+const VALID_ANCHORS = ['situation', 'task', 'action', 'result', 'key_moment'] as const;
+
+function normalizeClueType(raw: unknown): ClueType {
+  const s = String(raw || '').trim();
+  if ((VALID_CLUE_TYPES as string[]).includes(s)) return s as ClueType;
+  if (/优势|擅长|天赋|强项/.test(s)) return '优势候选';
+  if (/习得|技能/.test(s)) return '习得技能';
+  if (/短板|弱项|不足/.test(s)) return '短板候选';
+  if (/价值|原则|看重/.test(s)) return '价值观';
+  if (/消耗|疲惫|耗能/.test(s)) return '能量消耗';
+  if (/能量|充电|心流|投入/.test(s)) return '能量来源';
+  if (/盲点|盲区/.test(s)) return '盲点';
+  if (/不一致|矛盾/.test(s)) return '不一致';
+  return '行为模式';
+}
+
+function normalizeDimension(raw: unknown, fallbackType: ClueType): DimensionType {
+  const s = String(raw || '').trim();
+  if ((VALID_DIMENSIONS as string[]).includes(s)) return s as DimensionType;
+  if (/性格|特质|情绪/.test(s)) return '性格';
+  if (/能力|技能|学习|专业|执行|优势|短板/.test(s)) return '能力';
+  if (/价值|意义|原则/.test(s)) return '价值观';
+  if (/能量|精力|状态|驱动|兴趣/.test(s)) return '能量';
+  if (/关系|人际|沟通|合作/.test(s)) return '关系';
+  if (/盲点|盲区/.test(s)) return '盲点';
+  if (fallbackType === '价值观') return '价值观';
+  if (fallbackType === '能量来源' || fallbackType === '能量消耗') return '能量';
+  if (fallbackType === '盲点') return '盲点';
+  return '能力';
+}
+
+function normalizeStoryDomain(raw: unknown): '学业' | '工作' | '家庭' | '社交' | '兴趣' | '其他' {
+  const s = String(raw || '').trim();
+  if ((VALID_DOMAINS as readonly string[]).includes(s)) {
+    return s as '学业' | '工作' | '家庭' | '社交' | '兴趣' | '其他';
+  }
+  if (/学|校|考|课/.test(s)) return '学业';
+  if (/家|父母|伴侣|亲/.test(s)) return '家庭';
+  if (/社交|朋友|人际|关系|同事/.test(s)) return '社交';
+  if (/兴趣|爱好|创作|运动/.test(s)) return '兴趣';
+  if (/工作|职场|产品|研发|项目|行业/.test(s)) return '工作';
+  return '其他';
+}
+
+function normalizeStrength(raw: unknown): EvidenceStrength {
+  const s = String(raw || '').trim();
+  if ((VALID_STRENGTHS as string[]).includes(s)) return s as EvidenceStrength;
+  if (/强|高/.test(s)) return '强';
+  if (/弱|低/.test(s)) return '弱';
+  return '中';
+}
+
+function normalizeAnchorField(
+  raw: unknown,
+): 'situation' | 'task' | 'action' | 'result' | 'key_moment' {
+  const s = String(raw || '').trim();
+  if ((VALID_ANCHORS as readonly string[]).includes(s)) {
+    return s as 'situation' | 'task' | 'action' | 'result' | 'key_moment';
+  }
+  return 'key_moment';
+}
+
 // 判断用户是否在问「替我做决定」（边界样例 E3）
 const ASK_DECISION_RE = /(你直接告诉我|帮我决定|替我决定|我该不该(去|辞职|跳槽|离开|接受)|到底去不去)/i;
 // 判断用户是否主动给出无例子的自我评价（样例 4：我觉得我很XX）
@@ -334,7 +410,20 @@ export async function processUserTurn(
     }
   } else {
     if (!userText) throw new Error('请输入要发送的内容');
-    userMsg = await appendMessage(db, userId, conversation.id, 'user', userText);
+    // 若上一条消息已是完全相同的用户消息（典型场景：前一次请求中途失败后用户点击“重试”），直接复用而不重复插入
+    const { data: tailRows } = await db
+      .from('messages')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('conversation_id', conversation.id)
+      .order('seq', { ascending: false })
+      .limit(1);
+    const tailMsg = tailRows?.[0] ? decodeMessageRow(tailRows[0]) : null;
+    if (tailMsg && tailMsg.role === 'user' && tailMsg.content.trim() === userText) {
+      userMsg = tailMsg;
+    } else {
+      userMsg = await appendMessage(db, userId, conversation.id, 'user', userText);
+    }
   }
 
   const emitReply = async (
@@ -913,12 +1002,17 @@ export async function processUserTurn(
    - 高光模式问："整个过程中，哪个环节你最投入、觉得时间过得最快？"
    - 低谷模式问："最难受的是哪个点？是事情本身，还是别的什么？"
 4. 当已收集够核心行动与关键时刻（或当前已是第 5 轮以上，或用户在一段话里已把前因后果和最投入/最难受的点讲清楚）时，将 phase 设为 "extract"：
-   - 整理完整的 storyDraft（title ≤ 16字，如"大学组织 200 人活动"）。
-   - 提炼 1～2 条行为化线索 extractedClues（statement ≤ 28字，用"行为+情境"描述）。
+   - 整理完整的 storyDraft（title ≤ 16字，如"大学组织 200 人活动"；domain 必须是 "学业"|"工作"|"家庭"|"社交"|"兴趣"|"其他" 之一；emotion_intensity 为 1~5 的整数）。
+   - 提炼 1～2 条行为化线索 extractedClues：
+     * statement ≤ 28字，用"行为+情境"描述。
+     * type 必须严格从 ["优势候选","习得技能","短板候选","价值观","能量来源","能量消耗","行为模式","盲点"] 中选择。
+     * dimension 必须严格从 ["性格","能力","价值观","能量","关系","盲点"] 中选择。
+     * strength 必须严格从 ["弱","中","强"] 中选择。
+     * anchor_field 必须严格从 ["situation","task","action","result","key_moment"] 中选择。
    - 【重要规则 C2】一条线索只能有一种 type！若一段话同时指向价值观和能量消耗（例如既看重自主权，又因被管太细而消耗），必须拆成 2 条线索分别给出！
    - 【重要规则】区分"优势候选"（做得好+有能量）与"习得技能"（做得好但做完很累需恢复）。
    - excerpt 必须摘取用户讲过的真实原话片段（≤80字）。
-只输出严格 JSON。`,
+只输出严格 JSON：{"phase":"ask_next"|"extract","reply":"...","starChecklist":{"situation":bool,"task":bool,"action":bool,"result":bool,"key_moment":bool},"storyDraft":{...},"extractedClues":[...]}。`,
       contents: JSON.stringify({
         mode,
         turnCount,
@@ -984,7 +1078,7 @@ export async function processUserTurn(
   }
 
   // ==================== 执行故事落库、相似线索合并检测与提炼卡生成 ====================
-  const draft = aiTurn.storyDraft || {
+  const rawDraft = aiTurn.storyDraft || {
     title: collected.title || summarizeStoryTitle(userText),
     period: '近期',
     domain: '工作' as const,
@@ -995,13 +1089,31 @@ export async function processUserTurn(
     key_moment: collected.key_moment || userText,
     emotion_intensity: 4,
   };
+  const draft = {
+    ...rawDraft,
+    title: String(rawDraft.title || collected.title || summarizeStoryTitle(userText)).trim().slice(0, 40) || '一段关键经历',
+    period: String(rawDraft.period || '').slice(0, 30),
+    domain: normalizeStoryDomain(rawDraft.domain),
+    situation: String(rawDraft.situation || collected.situation || userText),
+    task: String(rawDraft.task || collected.task || '承担核心推进工作'),
+    action: String(rawDraft.action || collected.action || userText),
+    result: String(rawDraft.result || collected.result || '顺利完成并获得反馈'),
+    key_moment: String(rawDraft.key_moment || collected.key_moment || userText),
+    emotion_intensity: Math.min(5, Math.max(1, Math.round(Number(rawDraft.emotion_intensity) || 4))),
+  };
+
+  // 若当前会话已落过故事（例如上次重试中断），优先复用该 storyId 避免产生重复故事
+  const existingConvStory =
+    !conversation.story_id
+      ? state.stories.find((s) => s.conversation_id === conversation.id)
+      : null;
 
   const savedStory = await saveStoryTool(db, userId, {
-    storyId: conversation.story_id || undefined,
+    storyId: conversation.story_id || existingConvStory?.id || undefined,
     mode,
     title: draft.title,
-    period: draft.period || '',
-    domain: draft.domain || '工作',
+    period: draft.period,
+    domain: draft.domain,
     star: {
       situation: draft.situation,
       task: draft.task,
@@ -1009,7 +1121,7 @@ export async function processUserTurn(
       result: draft.result,
     },
     keyMoment: draft.key_moment,
-    emotionIntensity: draft.emotion_intensity || 4,
+    emotionIntensity: draft.emotion_intensity,
     completeness: '完整',
     conversationId: conversation.id,
   });
@@ -1061,8 +1173,24 @@ export async function processUserTurn(
     }
   }
 
-  for (const cand of aiTurn.extractedClues.slice(0, 2)) {
+  for (const rawCand of aiTurn.extractedClues.slice(0, 2)) {
     if (conversation.focus_clue_id && inlineCards.length > 0) break;
+
+    const normType = normalizeClueType(rawCand.type);
+    const normDim = normalizeDimension(rawCand.dimension, normType);
+    const cand = {
+      ...rawCand,
+      statement: String(rawCand.statement || '').trim().slice(0, 58) || '在具体情境中展现出的稳定行为特点',
+      type: normType,
+      dimension: normDim,
+      strength: normalizeStrength(rawCand.strength),
+      anchor_field: normalizeAnchorField(rawCand.anchor_field),
+      excerpt: String(rawCand.excerpt || draft.key_moment || '').trim().slice(0, 120),
+      interpretation: String(rawCand.interpretation || '').trim().slice(0, 200),
+      keywords: Array.isArray(rawCand.keywords)
+        ? rawCand.keywords.map((k: any) => String(k).trim()).filter(Boolean).slice(0, 6)
+        : [],
+    };
 
     const simList = await findSimilarCluesTool(db, userId, {
       statement: cand.statement,

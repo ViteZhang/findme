@@ -95,6 +95,7 @@ export async function evaluateSafety(
         config: {
           temperature: 0,
           responseMimeType: 'application/json',
+          thinkingConfig: { thinkingBudget: 0 },
           systemInstruction: `你是「照见」自我探索产品的安全守护分级器。${sensitivityNote}
 分级标准：
 - high：提及自伤、轻生、自杀、不想活、活着没意思，或紧迫人身安全危险。

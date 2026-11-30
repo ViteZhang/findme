@@ -94,6 +94,7 @@ async function generateStructuredJson(params) {
   const models = getModelChain(params.tier);
   const timeoutMs = process.env.VERCEL ? params.tier === "safety" ? 6e3 : params.tier === "chat" ? 25e3 : 45e3 : params.tier === "safety" ? 6e3 : params.tier === "chat" ? 15e3 : 25e3;
   let lastErr = null;
+  const thinkingBudget = params.tier === "safety" ? 0 : params.tier === "chat" ? 256 : 1024;
   for (const model of models) {
     try {
       const resp = await withTimeout(
@@ -103,7 +104,8 @@ async function generateStructuredJson(params) {
           config: {
             systemInstruction: params.systemInstruction,
             temperature: params.temperature ?? 0.35,
-            responseMimeType: "application/json"
+            responseMimeType: "application/json",
+            thinkingConfig: { thinkingBudget }
           }
         }),
         timeoutMs
@@ -2481,6 +2483,7 @@ ${clean.slice(0, 1500)}
         config: {
           temperature: 0,
           responseMimeType: "application/json",
+          thinkingConfig: { thinkingBudget: 0 },
           systemInstruction: `\u4F60\u662F\u300C\u7167\u89C1\u300D\u81EA\u6211\u63A2\u7D22\u4EA7\u54C1\u7684\u5B89\u5168\u5B88\u62A4\u5206\u7EA7\u5668\u3002${sensitivityNote}
 \u5206\u7EA7\u6807\u51C6\uFF1A
 - high\uFF1A\u63D0\u53CA\u81EA\u4F24\u3001\u8F7B\u751F\u3001\u81EA\u6740\u3001\u4E0D\u60F3\u6D3B\u3001\u6D3B\u7740\u6CA1\u610F\u601D\uFF0C\u6216\u7D27\u8FEB\u4EBA\u8EAB\u5B89\u5168\u5371\u9669\u3002
@@ -2695,6 +2698,74 @@ async function startOrResumeConversation(db, userId, params) {
     messages
   };
 }
+var VALID_CLUE_TYPES = [
+  "\u4F18\u52BF\u5019\u9009",
+  "\u4E60\u5F97\u6280\u80FD",
+  "\u77ED\u677F\u5019\u9009",
+  "\u4EF7\u503C\u89C2",
+  "\u80FD\u91CF\u6765\u6E90",
+  "\u80FD\u91CF\u6D88\u8017",
+  "\u884C\u4E3A\u6A21\u5F0F",
+  "\u76F2\u70B9",
+  "\u4E0D\u4E00\u81F4"
+];
+var VALID_DIMENSIONS = ["\u6027\u683C", "\u80FD\u529B", "\u4EF7\u503C\u89C2", "\u80FD\u91CF", "\u5173\u7CFB", "\u76F2\u70B9"];
+var VALID_DOMAINS = ["\u5B66\u4E1A", "\u5DE5\u4F5C", "\u5BB6\u5EAD", "\u793E\u4EA4", "\u5174\u8DA3", "\u5176\u4ED6"];
+var VALID_STRENGTHS = ["\u5F31", "\u4E2D", "\u5F3A"];
+var VALID_ANCHORS = ["situation", "task", "action", "result", "key_moment"];
+function normalizeClueType(raw) {
+  const s = String(raw || "").trim();
+  if (VALID_CLUE_TYPES.includes(s)) return s;
+  if (/优势|擅长|天赋|强项/.test(s)) return "\u4F18\u52BF\u5019\u9009";
+  if (/习得|技能/.test(s)) return "\u4E60\u5F97\u6280\u80FD";
+  if (/短板|弱项|不足/.test(s)) return "\u77ED\u677F\u5019\u9009";
+  if (/价值|原则|看重/.test(s)) return "\u4EF7\u503C\u89C2";
+  if (/消耗|疲惫|耗能/.test(s)) return "\u80FD\u91CF\u6D88\u8017";
+  if (/能量|充电|心流|投入/.test(s)) return "\u80FD\u91CF\u6765\u6E90";
+  if (/盲点|盲区/.test(s)) return "\u76F2\u70B9";
+  if (/不一致|矛盾/.test(s)) return "\u4E0D\u4E00\u81F4";
+  return "\u884C\u4E3A\u6A21\u5F0F";
+}
+function normalizeDimension(raw, fallbackType) {
+  const s = String(raw || "").trim();
+  if (VALID_DIMENSIONS.includes(s)) return s;
+  if (/性格|特质|情绪/.test(s)) return "\u6027\u683C";
+  if (/能力|技能|学习|专业|执行|优势|短板/.test(s)) return "\u80FD\u529B";
+  if (/价值|意义|原则/.test(s)) return "\u4EF7\u503C\u89C2";
+  if (/能量|精力|状态|驱动|兴趣/.test(s)) return "\u80FD\u91CF";
+  if (/关系|人际|沟通|合作/.test(s)) return "\u5173\u7CFB";
+  if (/盲点|盲区/.test(s)) return "\u76F2\u70B9";
+  if (fallbackType === "\u4EF7\u503C\u89C2") return "\u4EF7\u503C\u89C2";
+  if (fallbackType === "\u80FD\u91CF\u6765\u6E90" || fallbackType === "\u80FD\u91CF\u6D88\u8017") return "\u80FD\u91CF";
+  if (fallbackType === "\u76F2\u70B9") return "\u76F2\u70B9";
+  return "\u80FD\u529B";
+}
+function normalizeStoryDomain(raw) {
+  const s = String(raw || "").trim();
+  if (VALID_DOMAINS.includes(s)) {
+    return s;
+  }
+  if (/学|校|考|课/.test(s)) return "\u5B66\u4E1A";
+  if (/家|父母|伴侣|亲/.test(s)) return "\u5BB6\u5EAD";
+  if (/社交|朋友|人际|关系|同事/.test(s)) return "\u793E\u4EA4";
+  if (/兴趣|爱好|创作|运动/.test(s)) return "\u5174\u8DA3";
+  if (/工作|职场|产品|研发|项目|行业/.test(s)) return "\u5DE5\u4F5C";
+  return "\u5176\u4ED6";
+}
+function normalizeStrength(raw) {
+  const s = String(raw || "").trim();
+  if (VALID_STRENGTHS.includes(s)) return s;
+  if (/强|高/.test(s)) return "\u5F3A";
+  if (/弱|低/.test(s)) return "\u5F31";
+  return "\u4E2D";
+}
+function normalizeAnchorField(raw) {
+  const s = String(raw || "").trim();
+  if (VALID_ANCHORS.includes(s)) {
+    return s;
+  }
+  return "key_moment";
+}
 var ASK_DECISION_RE = /(你直接告诉我|帮我决定|替我决定|我该不该(去|辞职|跳槽|离开|接受)|到底去不去)/i;
 var SELF_CLAIM_RE = /^(?:对了[，,]?)?(?:我觉得我(?:其实)?(?:还挺|挺|很|比较|是个)?|我平时(?:很|挺)?|我其实(?:还挺|挺|很)?)([\u4e00-\u9fa5]{2,14}?)(?:的)?[。！!]?$/;
 async function processUserTurn(db, userId, input, onStreamChunk) {
@@ -2729,7 +2800,13 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
     }
   } else {
     if (!userText) throw new Error("\u8BF7\u8F93\u5165\u8981\u53D1\u9001\u7684\u5185\u5BB9");
-    userMsg = await appendMessage(db, userId, conversation.id, "user", userText);
+    const { data: tailRows } = await db.from("messages").select("*").eq("user_id", userId).eq("conversation_id", conversation.id).order("seq", { ascending: false }).limit(1);
+    const tailMsg = tailRows?.[0] ? decodeMessageRow(tailRows[0]) : null;
+    if (tailMsg && tailMsg.role === "user" && tailMsg.content.trim() === userText) {
+      userMsg = tailMsg;
+    } else {
+      userMsg = await appendMessage(db, userId, conversation.id, "user", userText);
+    }
   }
   const emitReply = async (replyText, inlineCards2 = [], patchConv = {}, extra = {}) => {
     if (onStreamChunk) {
@@ -3183,12 +3260,17 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
    - \u9AD8\u5149\u6A21\u5F0F\u95EE\uFF1A"\u6574\u4E2A\u8FC7\u7A0B\u4E2D\uFF0C\u54EA\u4E2A\u73AF\u8282\u4F60\u6700\u6295\u5165\u3001\u89C9\u5F97\u65F6\u95F4\u8FC7\u5F97\u6700\u5FEB\uFF1F"
    - \u4F4E\u8C37\u6A21\u5F0F\u95EE\uFF1A"\u6700\u96BE\u53D7\u7684\u662F\u54EA\u4E2A\u70B9\uFF1F\u662F\u4E8B\u60C5\u672C\u8EAB\uFF0C\u8FD8\u662F\u522B\u7684\u4EC0\u4E48\uFF1F"
 4. \u5F53\u5DF2\u6536\u96C6\u591F\u6838\u5FC3\u884C\u52A8\u4E0E\u5173\u952E\u65F6\u523B\uFF08\u6216\u5F53\u524D\u5DF2\u662F\u7B2C 5 \u8F6E\u4EE5\u4E0A\uFF0C\u6216\u7528\u6237\u5728\u4E00\u6BB5\u8BDD\u91CC\u5DF2\u628A\u524D\u56E0\u540E\u679C\u548C\u6700\u6295\u5165/\u6700\u96BE\u53D7\u7684\u70B9\u8BB2\u6E05\u695A\uFF09\u65F6\uFF0C\u5C06 phase \u8BBE\u4E3A "extract"\uFF1A
-   - \u6574\u7406\u5B8C\u6574\u7684 storyDraft\uFF08title \u2264 16\u5B57\uFF0C\u5982"\u5927\u5B66\u7EC4\u7EC7 200 \u4EBA\u6D3B\u52A8"\uFF09\u3002
-   - \u63D0\u70BC 1\uFF5E2 \u6761\u884C\u4E3A\u5316\u7EBF\u7D22 extractedClues\uFF08statement \u2264 28\u5B57\uFF0C\u7528"\u884C\u4E3A+\u60C5\u5883"\u63CF\u8FF0\uFF09\u3002
+   - \u6574\u7406\u5B8C\u6574\u7684 storyDraft\uFF08title \u2264 16\u5B57\uFF0C\u5982"\u5927\u5B66\u7EC4\u7EC7 200 \u4EBA\u6D3B\u52A8"\uFF1Bdomain \u5FC5\u987B\u662F "\u5B66\u4E1A"|"\u5DE5\u4F5C"|"\u5BB6\u5EAD"|"\u793E\u4EA4"|"\u5174\u8DA3"|"\u5176\u4ED6" \u4E4B\u4E00\uFF1Bemotion_intensity \u4E3A 1~5 \u7684\u6574\u6570\uFF09\u3002
+   - \u63D0\u70BC 1\uFF5E2 \u6761\u884C\u4E3A\u5316\u7EBF\u7D22 extractedClues\uFF1A
+     * statement \u2264 28\u5B57\uFF0C\u7528"\u884C\u4E3A+\u60C5\u5883"\u63CF\u8FF0\u3002
+     * type \u5FC5\u987B\u4E25\u683C\u4ECE ["\u4F18\u52BF\u5019\u9009","\u4E60\u5F97\u6280\u80FD","\u77ED\u677F\u5019\u9009","\u4EF7\u503C\u89C2","\u80FD\u91CF\u6765\u6E90","\u80FD\u91CF\u6D88\u8017","\u884C\u4E3A\u6A21\u5F0F","\u76F2\u70B9"] \u4E2D\u9009\u62E9\u3002
+     * dimension \u5FC5\u987B\u4E25\u683C\u4ECE ["\u6027\u683C","\u80FD\u529B","\u4EF7\u503C\u89C2","\u80FD\u91CF","\u5173\u7CFB","\u76F2\u70B9"] \u4E2D\u9009\u62E9\u3002
+     * strength \u5FC5\u987B\u4E25\u683C\u4ECE ["\u5F31","\u4E2D","\u5F3A"] \u4E2D\u9009\u62E9\u3002
+     * anchor_field \u5FC5\u987B\u4E25\u683C\u4ECE ["situation","task","action","result","key_moment"] \u4E2D\u9009\u62E9\u3002
    - \u3010\u91CD\u8981\u89C4\u5219 C2\u3011\u4E00\u6761\u7EBF\u7D22\u53EA\u80FD\u6709\u4E00\u79CD type\uFF01\u82E5\u4E00\u6BB5\u8BDD\u540C\u65F6\u6307\u5411\u4EF7\u503C\u89C2\u548C\u80FD\u91CF\u6D88\u8017\uFF08\u4F8B\u5982\u65E2\u770B\u91CD\u81EA\u4E3B\u6743\uFF0C\u53C8\u56E0\u88AB\u7BA1\u592A\u7EC6\u800C\u6D88\u8017\uFF09\uFF0C\u5FC5\u987B\u62C6\u6210 2 \u6761\u7EBF\u7D22\u5206\u522B\u7ED9\u51FA\uFF01
    - \u3010\u91CD\u8981\u89C4\u5219\u3011\u533A\u5206"\u4F18\u52BF\u5019\u9009"\uFF08\u505A\u5F97\u597D+\u6709\u80FD\u91CF\uFF09\u4E0E"\u4E60\u5F97\u6280\u80FD"\uFF08\u505A\u5F97\u597D\u4F46\u505A\u5B8C\u5F88\u7D2F\u9700\u6062\u590D\uFF09\u3002
    - excerpt \u5FC5\u987B\u6458\u53D6\u7528\u6237\u8BB2\u8FC7\u7684\u771F\u5B9E\u539F\u8BDD\u7247\u6BB5\uFF08\u226480\u5B57\uFF09\u3002
-\u53EA\u8F93\u51FA\u4E25\u683C JSON\u3002`,
+\u53EA\u8F93\u51FA\u4E25\u683C JSON\uFF1A{"phase":"ask_next"|"extract","reply":"...","starChecklist":{"situation":bool,"task":bool,"action":bool,"result":bool,"key_moment":bool},"storyDraft":{...},"extractedClues":[...]}\u3002`,
       contents: JSON.stringify({
         mode,
         turnCount,
@@ -3244,7 +3326,7 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
       }
     );
   }
-  const draft = aiTurn.storyDraft || {
+  const rawDraft = aiTurn.storyDraft || {
     title: collected.title || summarizeStoryTitle(userText),
     period: "\u8FD1\u671F",
     domain: "\u5DE5\u4F5C",
@@ -3255,12 +3337,25 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
     key_moment: collected.key_moment || userText,
     emotion_intensity: 4
   };
+  const draft = {
+    ...rawDraft,
+    title: String(rawDraft.title || collected.title || summarizeStoryTitle(userText)).trim().slice(0, 40) || "\u4E00\u6BB5\u5173\u952E\u7ECF\u5386",
+    period: String(rawDraft.period || "").slice(0, 30),
+    domain: normalizeStoryDomain(rawDraft.domain),
+    situation: String(rawDraft.situation || collected.situation || userText),
+    task: String(rawDraft.task || collected.task || "\u627F\u62C5\u6838\u5FC3\u63A8\u8FDB\u5DE5\u4F5C"),
+    action: String(rawDraft.action || collected.action || userText),
+    result: String(rawDraft.result || collected.result || "\u987A\u5229\u5B8C\u6210\u5E76\u83B7\u5F97\u53CD\u9988"),
+    key_moment: String(rawDraft.key_moment || collected.key_moment || userText),
+    emotion_intensity: Math.min(5, Math.max(1, Math.round(Number(rawDraft.emotion_intensity) || 4)))
+  };
+  const existingConvStory = !conversation.story_id ? state.stories.find((s) => s.conversation_id === conversation.id) : null;
   const savedStory = await saveStoryTool(db, userId, {
-    storyId: conversation.story_id || void 0,
+    storyId: conversation.story_id || existingConvStory?.id || void 0,
     mode,
     title: draft.title,
-    period: draft.period || "",
-    domain: draft.domain || "\u5DE5\u4F5C",
+    period: draft.period,
+    domain: draft.domain,
     star: {
       situation: draft.situation,
       task: draft.task,
@@ -3268,7 +3363,7 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
       result: draft.result
     },
     keyMoment: draft.key_moment,
-    emotionIntensity: draft.emotion_intensity || 4,
+    emotionIntensity: draft.emotion_intensity,
     completeness: "\u5B8C\u6574",
     conversationId: conversation.id
   });
@@ -3316,8 +3411,21 @@ async function processUserTurn(db, userId, input, onStreamChunk) {
       }
     }
   }
-  for (const cand of aiTurn.extractedClues.slice(0, 2)) {
+  for (const rawCand of aiTurn.extractedClues.slice(0, 2)) {
     if (conversation.focus_clue_id && inlineCards.length > 0) break;
+    const normType = normalizeClueType(rawCand.type);
+    const normDim = normalizeDimension(rawCand.dimension, normType);
+    const cand = {
+      ...rawCand,
+      statement: String(rawCand.statement || "").trim().slice(0, 58) || "\u5728\u5177\u4F53\u60C5\u5883\u4E2D\u5C55\u73B0\u51FA\u7684\u7A33\u5B9A\u884C\u4E3A\u7279\u70B9",
+      type: normType,
+      dimension: normDim,
+      strength: normalizeStrength(rawCand.strength),
+      anchor_field: normalizeAnchorField(rawCand.anchor_field),
+      excerpt: String(rawCand.excerpt || draft.key_moment || "").trim().slice(0, 120),
+      interpretation: String(rawCand.interpretation || "").trim().slice(0, 200),
+      keywords: Array.isArray(rawCand.keywords) ? rawCand.keywords.map((k) => String(k).trim()).filter(Boolean).slice(0, 6) : []
+    };
     const simList = await findSimilarCluesTool(db, userId, {
       statement: cand.statement,
       dimension: cand.dimension,

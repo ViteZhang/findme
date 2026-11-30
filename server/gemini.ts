@@ -129,6 +129,9 @@ export async function generateStructuredJson<T>(params: {
         : 25000;
   let lastErr: unknown = null;
 
+  const thinkingBudget =
+    params.tier === 'safety' ? 0 : params.tier === 'chat' ? 256 : 1024;
+
   for (const model of models) {
     try {
       const resp = await withTimeout(
@@ -139,6 +142,7 @@ export async function generateStructuredJson<T>(params: {
             systemInstruction: params.systemInstruction,
             temperature: params.temperature ?? 0.35,
             responseMimeType: 'application/json',
+            thinkingConfig: { thinkingBudget },
           },
         }),
         timeoutMs,
