@@ -69,12 +69,18 @@ export interface ScaleSummary {
 }
 
 export interface ScaleClientPayload extends ScaleSummary {
-  questions: Array<Pick<ScaleQuestion, 'id' | 'order' | 'text' | 'optionA' | 'optionB'>>;
+  questions: Array<{
+    id: string;
+    order: number;
+    text: string;
+    optionA?: { text: string };
+    optionB?: { text: string };
+  }>;
 }
 
 export interface ScaleQualityCheckResult {
   ok: boolean;
-  reason?: 'straightlining' | 'too_fast';
+  reason?: 'straightlining' | 'too_fast' | 'one_sided';
   warning?: string;
 }
 
@@ -86,4 +92,6 @@ export interface ScaleScoreItem {
   rawMean?: number;
   rank?: number;
   group?: string;
+  wins?: number;
+  strongWins?: number;
 }

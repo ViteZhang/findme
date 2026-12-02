@@ -577,18 +577,62 @@ const VIA_CLUE_KEYWORDS: Record<string, RegExp> = {
   意义感: /(意义|价值|信念|方向|帮助他人)/,
 };
 
+const GALLUP_CLUE_KEYWORDS: Record<string, RegExp> = {
+  成就: /(成就|待办|产出|交付|完成|推进|停不下来)/,
+  统筹: /(统筹|协调|调配|多线|排布|组织|负责人|200\s*人)/,
+  信念: /(信念|意义|原则|价值观|底线|认同)/,
+  公平: /(公平|公正|一视同仁|规则|标准|制度)/,
+  审慎: /(审慎|风险|隐患|周全|退路|排查|稳妥)/,
+  纪律: /(纪律|流程|清单|节奏|条理|计划|秩序)/,
+  专注: /(专注|主线|聚焦|收拢|目标|心无旁骛)/,
+  责任: /(责任|靠谱|答应|承诺|兜底|扛到底)/,
+  排难: /(排难|修好|疏通|解决|故障|漏洞|卡点|救火)/,
+  行动: /(行动|试跑|开干|第一步|破局|立刻动手)/,
+  统率: /(统率|拍板|定调|控场|牵头|直说|决断)/,
+  沟通: /(沟通|表达|讲故事|比喻|演讲|说服|串起来)/,
+  竞争: /(竞争|排名|标杆|较量|赢|拔尖)/,
+  完美: /(完美|打磨|惊艳|长板|高水准|极致|品质)/,
+  自信: /(自信|底气|主心骨|笃定|自己决定)/,
+  追求: /(追求|代表作|被看见|影响|分量|关键角色)/,
+  '破冰（取悦）': /(破冰|陌生人|打招呼|热络|社交|新朋友)/,
+  适应: /(适应|应变|顺势|突发|灵活|当下)/,
+  关联: /(关联|呼应|整体感|连锁|因果|大局)/,
+  伯乐: /(伯乐|培养|带新人|成长|鼓励|启发)/,
+  体谅: /(体谅|共情|察觉|情绪|接住|安抚)/,
+  和谐: /(和谐|共识|折中|不争吵|融洽)/,
+  包容: /(包容|落单|归属感|拉进来|多元)/,
+  '识人（个别）': /(识人|因人|独特|特质|脾气|分工)/,
+  积极: /(积极|乐观|提振|明朗|欢笑|打气)/,
+  交往: /(交往|深交|挚友|铁哥们|小圈子|知根知底)/,
+  分析: /(分析|逻辑|数据|拆解|因果|依据|推敲)/,
+  回顾: /(回顾|复盘|历史|前因后果|来龙去脉)/,
+  前瞻: /(前瞻|未来|愿景|蓝图|想象|几年后)/,
+  理念: /(理念|点子|脑洞|框架|新思路|概念)/,
+  搜集: /(搜集|收集|资料|素材|案例|工具库)/,
+  思维: /(思维|独处思考|思辨|底层|琢磨|想透)/,
+  学习: /(学习|新技能|入门|学懂|课程|探索)/,
+  战略: /(战略|推演|路径|最优解|全局|破局|备选)/,
+};
+
+const TOP_K_CLUE_KEYWORDS: Record<string, RegExp> = {
+  ...VIA_CLUE_KEYWORDS,
+  ...GALLUP_CLUE_KEYWORDS,
+};
+
 function buildTopKRuleComparisons(
   scores: ScaleScoreItem[],
   activeClues: ClueRecord[],
   stories: StoryRecord[],
+  instrument?: string,
 ): AssessmentComparisonItem[] {
   const comparisons: AssessmentComparisonItem[] = [];
   const usedClueIds = new Set<string>();
   const topItems = scores.slice(0, 5);
+  const unitLabel = instrument === '盖洛普' ? '才干' : '优势';
 
   for (const sc of topItems) {
     if (comparisons.length >= 4) break;
-    const kw = VIA_CLUE_KEYWORDS[sc.dimension];
+    const kw = TOP_K_CLUE_KEYWORDS[sc.dimension];
     const matchedClue = kw
       ? activeClues.find((c) => !usedClueIds.has(c.id) && kw.test(c.statement))
       : undefined;
@@ -600,7 +644,7 @@ function buildTopKRuleComparisons(
         kind: '吻合',
         dimension: `${sc.dimension} Top ${sc.rank || comparisons.length + 1}`,
         title: `${sc.dimension}（Top ${sc.rank || comparisons.length + 1}）↔ 已有线索`,
-        description: `测评把「${sc.dimension}」排在你的前五优势（${sc.score}），和你之前体现的「${matchedClue.statement}」很呼应。你觉得准吗？`,
+        description: `测评把「${sc.dimension}」排在你的前五${unitLabel}（${sc.score}），和你之前体现的「${matchedClue.statement}」很呼应。你觉得准吗？`,
         target_clue_id: matchedClue.id,
         status: 'pending',
       });
@@ -611,7 +655,7 @@ function buildTopKRuleComparisons(
         kind: '新发现',
         dimension: `${sc.dimension} Top ${rankNum}`,
         title: `${sc.dimension}（Top ${rankNum}）`,
-        description: `测评显示「${sc.dimension}」排在你的前五优势（${sc.score}）：${sc.explanation}。平时做这类事时，你是觉得越做越有劲，还是偏责任驱动？`,
+        description: `测评显示「${sc.dimension}」排在你的前五${unitLabel}（${sc.score}）：${sc.explanation}。平时做这类事时，你是觉得越做越顺手充能，还是更多被责任推着做？`,
         status: 'pending',
       });
     }
@@ -621,7 +665,7 @@ function buildTopKRuleComparisons(
   if (comparisons.length < 5 && stories.length > 0 && scores.length >= 10) {
     const bottomItems = scores.slice(-6);
     for (const lowSc of bottomItems) {
-      const kw = VIA_CLUE_KEYWORDS[lowSc.dimension];
+      const kw = TOP_K_CLUE_KEYWORDS[lowSc.dimension];
       if (!kw) continue;
       const storyMatch = stories.find((s) =>
         kw.test(`${s.title} ${s.star.task} ${s.star.action} ${s.key_moment}`),
@@ -647,9 +691,10 @@ function buildRuleBasedComparisons(
   scores: ScaleScoreItem[],
   activeClues: ClueRecord[],
   stories: StoryRecord[],
+  instrument?: string,
 ): AssessmentComparisonItem[] {
   if (scores.some((s) => typeof s.rank === 'number')) {
-    return buildTopKRuleComparisons(scores, activeClues, stories);
+    return buildTopKRuleComparisons(scores, activeClues, stories, instrument);
   }
 
   const comparisons: AssessmentComparisonItem[] = [];
@@ -811,7 +856,7 @@ async function buildAssessmentComparisons(
   stories: StoryRecord[],
   opts?: { scoringMode?: string; topK?: number },
 ): Promise<AssessmentComparisonItem[]> {
-  const fallback = buildRuleBasedComparisons(scores, activeClues, stories);
+  const fallback = buildRuleBasedComparisons(scores, activeClues, stories, instrument);
   const hasApiKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
   if (!hasApiKey || (activeClues.length === 0 && stories.length === 0)) {
     return fallback;
@@ -1445,7 +1490,7 @@ export async function submitBuiltinAssessmentTool(
 ): Promise<{
   needsQualityConfirm: boolean;
   qualityWarning?: string;
-  qualityReason?: 'straightlining' | 'too_fast';
+  qualityReason?: 'straightlining' | 'too_fast' | 'one_sided';
   assessment: AssessmentRecord;
   scores?: ScaleScoreItem[];
 }> {

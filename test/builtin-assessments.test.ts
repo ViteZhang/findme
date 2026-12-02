@@ -11,9 +11,11 @@ import {
 } from '../server/assessment-values.ts';
 import { wrapPgliteAsSupabase } from '../server/runtime-db.ts';
 import { BIG5_IPIP50_SCALE } from '../server/scales/big5-ipip50.ts';
+import { GALLUP_TALENTS_102_SCALE } from '../server/scales/gallup-talents-102.ts';
 import { VIA_STRENGTHS_72_SCALE } from '../server/scales/via-strengths-72.ts';
 import {
   getScaleById,
+  getScaleClientPayload,
   listBuiltinScaleSummaries,
   runScaleQualityCheck,
   scoreScaleAnswers,
@@ -452,6 +454,203 @@ test('VIA 站内测评全链路：断点续答 → Top 5 对账 → 新发现按
   });
   assert.equal(newResp.createdClue.type, '能量来源');
   assert.equal(newResp.createdClue.dimension, '能量');
+
+  await pg.close();
+});
+
+test('盖洛普 102 迫选量表：配对矩阵均衡性、双极计分、5级破平与迫选质检', () => {
+  const summaries = listBuiltinScaleSummaries();
+  assert.equal(summaries.some((s) => s.id === 'gallup_talents_102'), true);
+
+  const gallup = getScaleById('gallup_talents_102');
+  if (!gallup) throw new Error('gallup_talents_102 scale not found');
+  assert.equal(gallup.questionType, 'forced_choice');
+  assert.equal(gallup.scoringMode, 'top_k_rank');
+  assert.equal(gallup.topK, 5);
+  assert.equal(gallup.pageSize, 6);
+  assert.equal(gallup.dimensions.length, 34);
+  assert.equal(gallup.questions.length, 102);
+
+  // 验证下发给客户端的题目不泄露左右对应才干 key
+  const clientPayload = getScaleClientPayload('gallup_talents_102');
+  assert.ok(clientPayload);
+  assert.equal(clientPayload.questions.length, 102);
+  assert.equal((clientPayload.questions[0].optionA as any).dimension, undefined);
+  assert.equal((clientPayload.questions[0].optionB as any).dimension, undefined);
+
+  // 验证 34 才干每项恰好 3 次在左、3 次在右，102 对配对全唯一，204 句陈述零重复
+  const leftCnt = new Map<string, number>();
+  const rightCnt = new Map<string, number>();
+  const pairs = new Set<string>();
+  const statements = new Set<string>();
+
+  for (const q of GALLUP_TALENTS_102_SCALE.questions) {
+    const l = q.optionA?.dimension || '';
+    const r = q.optionB?.dimension || '';
+    assert.ok(l && r && l !== r, `第 ${q.order} 题必须配对两个不同才干`);
+    leftCnt.set(l, (leftCnt.get(l) || 0) + 1);
+    rightCnt.set(r, (rightCnt.get(r) || 0) + 1);
+    const pairKey = [l, r].sort().join('|');
+    assert.equal(pairs.has(pairKey), false, `配对重复: ${pairKey}`);
+    pairs.add(pairKey);
+    statements.add(q.optionA!.text);
+    statements.add(q.optionB!.text);
+  }
+  assert.equal(pairs.size, 102);
+  assert.equal(statements.size, 204);
+  for (const dim of gallup.dimensions) {
+    assert.equal(leftCnt.get(dim.key), 3, `${dim.name} 在左侧出场应为 3 次`);
+    assert.equal(rightCnt.get(dim.key), 3, `${dim.name} 在右侧出场应为 3 次`);
+  }
+
+  // 验证 17 页每页 6 题覆盖 12 个互不重复才干
+  for (let p = 0; p < 17; p++) {
+    const pageDims = new Set<string>();
+    for (const q of gallup.questions.slice(p * 6, p * 6 + 6)) {
+      pageDims.add(q.optionA!.dimension);
+      pageDims.add(q.optionB!.dimension);
+    }
+    assert.equal(pageDims.size, 12, `第 ${p + 1} 页应覆盖 12 个互不重复才干`);
+  }
+
+  // 构造答卷检验计分与同分破平（raw相同比 strongWins，strongWins相同比 wins）
+  // 设：all=3（全平局），再定向调整：
+  // strategic: 全部 6 场选较偏（wins=6, strongWins=0, raw=6）
+  // ideation: 3 场强选（wins=3, strongWins=3, raw=6）-> 同 raw=6 下 strongWins=3 胜过 strategic
+  // analytical: 全胜强选（raw=12, strongWins=6, wins=6）-> 第一名
+  const answers: Record<string, number> = {};
+  for (const q of gallup.questions) {
+    const l = q.optionA!.dimension;
+    const r = q.optionB!.dimension;
+    if (l === 'analytical') answers[q.id] = 1;
+    else if (r === 'analytical') answers[q.id] = 5;
+    else if (l === 'ideation') {
+      // 3 次在左全强选 +2
+      answers[q.id] = 1;
+    } else if (r === 'ideation') {
+      answers[q.id] = 3;
+    } else if (l === 'strategic') {
+      answers[q.id] = 2;
+    } else if (r === 'strategic') {
+      answers[q.id] = 4;
+    } else {
+      answers[q.id] = 3;
+    }
+  }
+  const scores = scoreScaleAnswers(gallup, answers);
+  assert.equal(scores.length, 34);
+  assert.equal(scores[0].dimension, '分析');
+  assert.equal(scores[0].rank, 1);
+  assert.equal(scores[0].score, 99);
+  assert.equal(scores[1].dimension, '理念');
+  assert.equal(scores[1].rank, 2);
+  assert.equal(scores[1].strongWins, 3);
+  assert.equal(scores[2].dimension, '战略');
+  assert.equal(scores[2].rank, 3);
+  assert.equal(scores[2].wins, 6);
+  assert.equal(scores[2].strongWins, 0);
+
+  // 质检验证：过度居中 (>60%)、单侧偏置 (>85%)、过快答题
+  const mostlyNeutral: Record<string, number> = {};
+  const allLeft: Record<string, number> = {};
+  for (const q of gallup.questions) {
+    mostlyNeutral[q.id] = 3;
+    allLeft[q.id] = 1;
+  }
+  assert.equal(runScaleQualityCheck(gallup, mostlyNeutral, 400).reason, 'straightlining');
+  assert.equal(runScaleQualityCheck(gallup, allLeft, 400).reason, 'one_sided');
+  assert.equal(runScaleQualityCheck(gallup, answers, 30).reason, 'too_fast');
+});
+
+test('盖洛普 102 站内测评全链路：断点续答 → Top 5 领域分布 → 故事对照与新发现线索入库', async () => {
+  const { pg, db, userId } = await createMigratedTestDb();
+
+  const story1 = await saveStoryTool(db, userId, {
+    mode: '高光',
+    title: '通宵排查并修好线上故障',
+    domain: '工作',
+    star: {
+      situation: '核心服务突发异常导致流程中断',
+      task: '迅速定位故障原因并恢复秩序',
+      action: '逐层拆解日志排查漏洞，找出病根后顺利修复',
+      result: '系统零损失恢复上线',
+    },
+    keyMoment: '找到卡点根因那一刻特别兴奋',
+    feelings: ['投入', '痛快'],
+    emotionIntensity: 5,
+    completeness: '完整',
+  });
+
+  const clue = await createClueTool(db, userId, {
+    statement: '遇到故障或卡点时能迅速排查修好',
+    type: '优势候选',
+    dimension: '能力',
+    keywords: ['故障', '排查', '排难'],
+    createdBy: '经历挖掘',
+    userStance: '认同',
+  });
+  await addEvidenceTool(db, userId, {
+    clueId: clue.id,
+    sourceType: '经历',
+    sourceRef: story1.id,
+    sourceTitle: story1.title,
+    storyId: story1.id,
+    excerpt: '逐层拆解日志排查漏洞并修好',
+    interpretation: '体现排难与问题修复能力',
+    strength: '强',
+    userConfirmed: true,
+    createdBy: '经历挖掘',
+  });
+
+  const started = await startOrResumeBuiltinAssessmentTool(db, userId, {
+    scaleId: 'gallup_talents_102',
+  });
+  assert.equal(started.scale.totalQuestions, 102);
+  assert.equal(started.scale.totalPages, 17);
+  assert.equal(started.assessment.instrument, '盖洛普');
+
+  await saveBuiltinAssessmentDraftTool(db, userId, {
+    assessmentId: started.assessment.id,
+    answers: { gp_001: 1, gp_002: 5 },
+    currentPage: 3,
+  });
+  const resumed = await startOrResumeBuiltinAssessmentTool(db, userId, {
+    scaleId: 'gallup_talents_102',
+  });
+  assert.equal(resumed.resumed, true);
+  assert.equal(resumed.assessment.current_page, 3);
+
+  // 构造答卷：排难(restorative)、战略(strategic)、思维(intellection)、成就(achiever)、伯乐(developer) 进 Top 5
+  const topSet = new Set(['restorative', 'strategic', 'intellection', 'achiever', 'developer']);
+  const answers: Record<string, number> = {};
+  for (const q of GALLUP_TALENTS_102_SCALE.questions) {
+    const lTop = topSet.has(q.optionA!.dimension);
+    const rTop = topSet.has(q.optionB!.dimension);
+    if (lTop && !rTop) answers[q.id] = 1;
+    else if (rTop && !lTop) answers[q.id] = 5;
+    else if (q.optionA!.dimension === 'command') answers[q.id] = 5;
+    else if (q.optionB!.dimension === 'command') answers[q.id] = 1;
+    else answers[q.id] = q.order % 2 === 0 ? 2 : 4;
+  }
+
+  const submitted = await submitBuiltinAssessmentTool(db, userId, {
+    assessmentId: started.assessment.id,
+    answers,
+    ignoreQualityWarning: true,
+  });
+  assert.equal(submitted.assessment.parse_status, 'completed');
+  assert.equal(submitted.assessment.scores.length, 34);
+  assert.ok(submitted.assessment.comparisons.some((c) => c.kind === '吻合' && c.target_clue_id === clue.id));
+
+  // 回应「新发现」项（例如 成就 或 思维 或 伯乐），应自动继承维度预设分类（如「能量来源」）
+  const newDiscovery = submitted.assessment.comparisons.find((c) => c.kind === '新发现');
+  assert.ok(newDiscovery, '应包含至少一条新发现对照项');
+  const newResp = await respondAssessmentComparisonTool(db, userId, {
+    assessmentId: submitted.assessment.id,
+    comparisonId: newDiscovery.id,
+    action: 'note_new',
+  });
+  assert.ok(newResp.createdClue);
 
   await pg.close();
 });

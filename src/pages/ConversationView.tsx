@@ -851,6 +851,12 @@ function BuiltinAssessmentRunner({
 
             {pageQuestions.map((q: any) => {
               const picked = answers[q.id];
+              const pickedNum = picked !== undefined ? Number(picked) : null;
+              const isForcedChoice =
+                scale.questionType === 'forced_choice' && q.optionA?.text && q.optionB?.text;
+              const leftActive = isForcedChoice && (pickedNum === 1 || pickedNum === 2);
+              const rightActive = isForcedChoice && (pickedNum === 4 || pickedNum === 5);
+
               return (
                 <div
                   key={q.id}
@@ -861,13 +867,54 @@ function BuiltinAssessmentRunner({
                   }}
                 >
                   <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
-                    <span className="mono" style={{ fontSize: 12, color: 'var(--page-ink-3)', minWidth: 22 }}>
+                    <span className="mono" style={{ fontSize: 12, color: 'var(--page-ink-3)', minWidth: 26 }}>
                       {String(q.order).padStart(2, '0')}
                     </span>
-                    <div style={{ fontSize: 15, lineHeight: '24px', color: 'var(--page-ink)' }}>
+                    <div style={{ fontSize: 14, lineHeight: '22px', color: isForcedChoice ? 'var(--page-ink-2)' : 'var(--page-ink)' }}>
                       {q.text}
                     </div>
                   </div>
+
+                  {isForcedChoice && (
+                    <div className="fc-pair">
+                      <div
+                        onClick={() => handleSelectOption(q.id, pickedNum === 2 ? 1 : 2)}
+                        style={{
+                          padding: '12px 14px',
+                          borderRadius: 10,
+                          border: `1px solid ${leftActive ? 'var(--page-accent)' : 'var(--page-line)'}`,
+                          background: leftActive ? 'var(--page-accent-50)' : 'var(--page-bg)',
+                          cursor: 'pointer',
+                          transition: 'all 0.12s ease',
+                        }}
+                      >
+                        <div className="mono" style={{ fontSize: 11, color: leftActive ? 'var(--page-accent)' : 'var(--page-ink-3)', marginBottom: 4 }}>
+                          左侧陈述（A）
+                        </div>
+                        <div style={{ fontSize: 14, lineHeight: '22px', color: 'var(--page-ink)' }}>
+                          {q.optionA.text}
+                        </div>
+                      </div>
+                      <div
+                        onClick={() => handleSelectOption(q.id, pickedNum === 4 ? 5 : 4)}
+                        style={{
+                          padding: '12px 14px',
+                          borderRadius: 10,
+                          border: `1px solid ${rightActive ? 'var(--page-accent)' : 'var(--page-line)'}`,
+                          background: rightActive ? 'var(--page-accent-50)' : 'var(--page-bg)',
+                          cursor: 'pointer',
+                          transition: 'all 0.12s ease',
+                        }}
+                      >
+                        <div className="mono" style={{ fontSize: 11, color: rightActive ? 'var(--page-accent)' : 'var(--page-ink-3)', marginBottom: 4 }}>
+                          右侧陈述（B）
+                        </div>
+                        <div style={{ fontSize: 14, lineHeight: '22px', color: 'var(--page-ink)' }}>
+                          {q.optionB.text}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   <div
                     style={{
@@ -1042,7 +1089,7 @@ function BuiltinAssessmentRunner({
           <span className="mono" style={{ display: 'block', marginBottom: 8 }}>
             分页快捷跳转（每页 {pageSize} 题）
           </span>
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${totalPages === 12 ? 6 : 5}, minmax(0, 1fr))`, gap: 6 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${totalPages >= 12 ? 6 : 5}, minmax(0, 1fr))`, gap: 6 }}>
             {Array.from({ length: totalPages }).map((_, idx) => {
               const slice = scale.questions.slice(idx * pageSize, (idx + 1) * pageSize);
               const done = slice.every((q: any) => answers[q.id] !== undefined && answers[q.id] !== '');
@@ -1138,7 +1185,7 @@ function AssessmentInteractiveStream({
         <div className="card" style={{ maxWidth: 560 }}>
           <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 500 }}>还没有测评记录</h3>
           <p className="c2" style={{ margin: '0 0 16px' }}>
-            可以在站内测大五人格（50 题，约 5–7 分钟）或 VIA 性格优势（72 题，约 8–10 分钟），也可以上传大五、VIA、盖洛普或粘贴 MBTI 结果
+            可以在站内测大五人格（50 题）、VIA 性格优势（72 题）或盖洛普才干优势（102 题迫选），也可以上传已有报告或粘贴 MBTI 结果
           </p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {onStartBuiltinAssessment && (
@@ -1156,6 +1203,13 @@ function AssessmentInteractiveStream({
                   onClick={() => onStartBuiltinAssessment('via_strengths_72', false)}
                 >
                   站内测 VIA 优势
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-p"
+                  onClick={() => onStartBuiltinAssessment('gallup_talents_102', false)}
+                >
+                  站内测盖洛普才干
                 </button>
               </>
             )}
@@ -1328,6 +1382,65 @@ function AssessmentInteractiveStream({
                     </b>
                     <span className="mono">{isRankedTopK ? '优势排序' : '百分位 / 排名'}</span>
                   </div>
+                  {isRankedTopK &&
+                    allScores.some((s: any) => s.group) &&
+                    (() => {
+                      const groupMap = new Map<
+                        string,
+                        { name: string; totalScore: number; count: number; top5: number; top10: number }
+                      >();
+                      allScores.forEach((sc: any, idx: number) => {
+                        if (!sc.group) return;
+                        const rankNum = typeof sc.rank === 'number' ? sc.rank : idx + 1;
+                        const cur = groupMap.get(sc.group) || {
+                          name: sc.group,
+                          totalScore: 0,
+                          count: 0,
+                          top5: 0,
+                          top10: 0,
+                        };
+                        const num = typeof sc.score === 'number' ? sc.score : Number(sc.score) || 0;
+                        cur.totalScore += num;
+                        cur.count += 1;
+                        if (rankNum <= 5) cur.top5 += 1;
+                        if (rankNum <= 10) cur.top10 += 1;
+                        groupMap.set(sc.group, cur);
+                      });
+                      const groups = Array.from(groupMap.values()).sort(
+                        (a, b) => b.top5 - a.top5 || b.totalScore / b.count - a.totalScore / a.count,
+                      );
+                      if (groups.length === 0) return null;
+                      return (
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(124px, 1fr))',
+                            gap: 8,
+                            padding: '10px 0',
+                            borderBottom: '1px solid var(--page-line)',
+                          }}
+                        >
+                          {groups.map((g) => (
+                            <div
+                              key={g.name}
+                              style={{
+                                padding: '8px 10px',
+                                borderRadius: 8,
+                                background: g.top5 > 0 ? 'var(--page-accent-50)' : 'var(--page-bg)',
+                                border: `1px solid ${g.top5 > 0 ? 'var(--page-accent)' : 'var(--page-line)'}`,
+                              }}
+                            >
+                              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--page-ink)' }}>
+                                {g.name}
+                              </div>
+                              <div className="mono" style={{ fontSize: 11, color: 'var(--page-ink-3)', marginTop: 2 }}>
+                                Top5 占 {g.top5} 项 · 均分 {Math.round(g.totalScore / g.count)}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   {visibleScores.map((sc: any, i: number) => {
                     const num = typeof sc.score === 'number' ? sc.score : Number(sc.score);
                     const hasPct = !isNaN(num) && num >= 0 && num <= 100;

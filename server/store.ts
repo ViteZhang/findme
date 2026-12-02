@@ -215,6 +215,8 @@ export interface AssessmentRecord {
     rank?: number;
     group?: string;
     rawMean?: number;
+    wins?: number;
+    strongWins?: number;
   }>;
   comparisons: AssessmentComparisonItem[];
   skipped_items: string[];

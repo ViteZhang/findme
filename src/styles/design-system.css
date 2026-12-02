@@ -902,6 +902,12 @@ table.cl td .sub {
   background: var(--page-bg);
   border-color: var(--page-line);
 }
+.fc-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
 .dock {
   padding: 12px 64px 24px;
   background: var(--page-bg);
@@ -1238,6 +1244,9 @@ sup.n {
   }
   .inl {
     margin-left: 0;
+  }
+  .fc-pair {
+    grid-template-columns: 1fr;
   }
   .mobile-tabs {
     position: fixed;

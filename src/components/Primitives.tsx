@@ -411,6 +411,16 @@ export function UploadAssessmentModal({
                     totalPages: 12,
                     countsAsEvidence: true,
                   },
+                  {
+                    id: 'gallup_talents_102',
+                    instrument: '盖洛普',
+                    title: '盖洛普才干优势（自研迫选版）',
+                    subtitle: '102 道双极迫选题 · 17 页（每页 6 题）· 约 12–15 分钟',
+                    estimatedMinutes: '12–15 分钟',
+                    totalQuestions: 102,
+                    totalPages: 17,
+                    countsAsEvidence: true,
+                  },
                 ]
             ).map((scale) => {
               const draft = existingAssessments.find(

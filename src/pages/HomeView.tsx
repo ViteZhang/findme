@@ -1074,7 +1074,11 @@ export function HomeView({
                       const cnt = draft.draft_answers ? Object.keys(draft.draft_answers).length : 0;
                       const total =
                         builtinScales.find((s) => s.id === draft.scale_id)?.totalQuestions ||
-                        (draft.scale_id === 'via_strengths_72' ? 72 : 50);
+                        (draft.scale_id === 'gallup_talents_102'
+                          ? 102
+                          : draft.scale_id === 'via_strengths_72'
+                            ? 72
+                            : 50);
                       return `答题中 (${cnt}/${total})`;
                     }
                     if (done.length > 0) return `已完成 ${done.length} 份`;

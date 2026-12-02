@@ -6,11 +6,13 @@ import type {
   ScaleSummary,
 } from '../../src/domain/scales.ts';
 import { BIG5_IPIP50_SCALE } from './big5-ipip50.ts';
+import { GALLUP_TALENTS_102_SCALE } from './gallup-talents-102.ts';
 import { VIA_STRENGTHS_72_SCALE } from './via-strengths-72.ts';
 
 const BUILTIN_SCALES_LIST: ScaleDefinition[] = [
   BIG5_IPIP50_SCALE,
   VIA_STRENGTHS_72_SCALE,
+  GALLUP_TALENTS_102_SCALE,
 ];
 
 const SCALE_MAP = new Map<string, ScaleDefinition>(
@@ -62,8 +64,8 @@ export function getScaleClientPayload(scaleId: string): ScaleClientPayload | nul
       id: q.id,
       order: q.order,
       text: q.text,
-      ...(q.optionA ? { optionA: q.optionA } : {}),
-      ...(q.optionB ? { optionB: q.optionB } : {}),
+      ...(q.optionA ? { optionA: { text: q.optionA.text } } : {}),
+      ...(q.optionB ? { optionB: { text: q.optionB.text } } : {}),
     })),
   };
 }
@@ -110,6 +112,32 @@ export function runScaleQualityCheck(
         ok: false,
         reason: 'straightlining',
         warning: `有超过八成的题目都选了「${optLabel}」，这样各维度可能拉不开区分度。要翻回去微调几页，还是直接按当前选择生成解读？`,
+      };
+    }
+  } else if (scale.questionType === 'forced_choice') {
+    let neutralCount = 0;
+    let leftCount = 0;
+    let rightCount = 0;
+    for (const q of scale.questions) {
+      const val = Number(answers[q.id]);
+      if (val === 3) neutralCount += 1;
+      else if (val === 1 || val === 2) leftCount += 1;
+      else if (val === 4 || val === 5) rightCount += 1;
+    }
+    if (neutralCount / total > 0.6) {
+      return {
+        ok: false,
+        reason: 'straightlining',
+        warning:
+          '有超过六成的题目都选了「差不多」，这样 Top 5 才干会比较难拉开区分度。要翻回去挑选几道更有倾向的题目，还是直接按当前结果生成解读？',
+      };
+    }
+    if (leftCount / total > 0.85 || rightCount / total > 0.85) {
+      return {
+        ok: false,
+        reason: 'one_sided',
+        warning:
+          '有超过 85% 的题目都偏向同一侧（全选左侧或全选右侧），可能影响各才干排名的准确度。要翻回去核对一下两侧陈述，还是直接按当前选择生成解读？',
       };
     }
   }
@@ -248,6 +276,131 @@ export function scoreScaleAnswers(
         level,
         rawMean: st.rawMean,
         rank,
+        ...(st.dim.group ? { group: st.dim.group } : {}),
+      };
+    });
+  }
+
+  if (scale.scoringMode === 'top_k_rank' && scale.questionType === 'forced_choice') {
+    const dimStatsMap = new Map<
+      string,
+      {
+        dim: (typeof scale.dimensions)[number];
+        defIndex: number;
+        raw: number;
+        strongWins: number;
+        wins: number;
+        ties: number;
+        opponentPoints: number;
+        appearances: number;
+      }
+    >();
+
+    scale.dimensions.forEach((dim, defIndex) => {
+      dimStatsMap.set(dim.key, {
+        dim,
+        defIndex,
+        raw: 0,
+        strongWins: 0,
+        wins: 0,
+        ties: 0,
+        opponentPoints: 0,
+        appearances: 0,
+      });
+    });
+
+    for (const q of scale.questions) {
+      const leftKey = q.optionA?.dimension;
+      const rightKey = q.optionB?.dimension;
+      if (!leftKey || !rightKey) {
+        throw new Error(`迫选题 ${q.order} 缺少左右维度定义`);
+      }
+      const leftStat = dimStatsMap.get(leftKey);
+      const rightStat = dimStatsMap.get(rightKey);
+      if (!leftStat || !rightStat) {
+        throw new Error(`迫选题 ${q.order} 关联了未知维度`);
+      }
+
+      const v = Number(answers[q.id]);
+      if (![1, 2, 3, 4, 5].includes(v)) {
+        throw new Error(`题目 ${q.order} 的作答值无效`);
+      }
+
+      leftStat.appearances += 1;
+      rightStat.appearances += 1;
+
+      if (v === 1) {
+        leftStat.raw += 2;
+        leftStat.strongWins += 1;
+        leftStat.wins += 1;
+        rightStat.opponentPoints += 2;
+      } else if (v === 2) {
+        leftStat.raw += 1;
+        leftStat.wins += 1;
+        rightStat.opponentPoints += 1;
+      } else if (v === 3) {
+        leftStat.ties += 1;
+        rightStat.ties += 1;
+      } else if (v === 4) {
+        rightStat.raw += 1;
+        rightStat.wins += 1;
+        leftStat.opponentPoints += 1;
+      } else if (v === 5) {
+        rightStat.raw += 2;
+        rightStat.strongWins += 1;
+        rightStat.wins += 1;
+        leftStat.opponentPoints += 2;
+      }
+    }
+
+    const sorted = [...dimStatsMap.values()].sort((a, b) => {
+      if (b.raw !== a.raw) return b.raw - a.raw;
+      if (b.strongWins !== a.strongWins) return b.strongWins - a.strongWins;
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      const netA = a.raw - a.opponentPoints;
+      const netB = b.raw - b.opponentPoints;
+      if (netB !== netA) return netB - netA;
+      return a.defIndex - b.defIndex;
+    });
+
+    const topK = scale.topK ?? 5;
+    const totalDims = sorted.length;
+    const bottomCount = totalDims >= 24 ? 6 : topK;
+
+    return sorted.map((st, idx) => {
+      const rank = idx + 1;
+      const maxRaw = Math.max(1, st.appearances * 2);
+      const pct = Math.round((st.raw / maxRaw) * 100);
+      const clamped = Math.min(99, Math.max(1, pct));
+      const rawMean = Number((st.raw / Math.max(1, st.appearances)).toFixed(2));
+
+      let level: '偏高' | '均衡' | '偏低';
+      let explanation: string;
+      if (rank <= topK) {
+        if (pct >= 50) {
+          level = '偏高';
+          explanation = st.dim.highExp;
+        } else {
+          level = '均衡';
+          explanation = `${st.dim.midExp}（本次选「差不多」较多，建议结合故事再微调）`;
+        }
+      } else if (rank > totalDims - bottomCount) {
+        level = '偏低';
+        explanation = st.dim.lowExp;
+      } else {
+        level = '均衡';
+        explanation = st.dim.midExp;
+      }
+
+      return {
+        dimension: st.dim.name,
+        score: clamped,
+        explanation,
+        level,
+        rawMean,
+        rank,
+        wins: st.wins,
+        strongWins: st.strongWins,
         ...(st.dim.group ? { group: st.dim.group } : {}),
       };
     });
