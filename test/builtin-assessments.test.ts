@@ -11,6 +11,7 @@ import {
 } from '../server/assessment-values.ts';
 import { wrapPgliteAsSupabase } from '../server/runtime-db.ts';
 import { BIG5_IPIP50_SCALE } from '../server/scales/big5-ipip50.ts';
+import { VIA_STRENGTHS_72_SCALE } from '../server/scales/via-strengths-72.ts';
 import {
   getScaleById,
   listBuiltinScaleSummaries,
@@ -265,6 +266,192 @@ test('站内内置测评全链路：启动 → 断点续答 → 质检拦截与�
   assert.equal(updatedClue?.confidence.level, '高');
   assert.equal(updatedClue?.confidence.N, 3);
   assert.equal(updatedClue?.confidence.S, 2);
+
+  await pg.close();
+});
+
+test('VIA-72 题库结构完整性、12 页交错排布、top_k_rank 计分与破平规则', () => {
+  const summaries = listBuiltinScaleSummaries();
+  assert.equal(summaries.some((s) => s.id === 'via_strengths_72'), true);
+
+  const via = getScaleById('via_strengths_72');
+  if (!via) throw new Error('via_strengths_72 scale not found');
+  assert.equal(via.questions.length, 72);
+  assert.equal(via.pageSize, 6);
+  assert.equal(via.dimensions.length, 24);
+  assert.equal(via.scoringMode, 'top_k_rank');
+  assert.equal(via.topK, 5);
+
+  // 每项优势恰好 3 题（2 正向 + 1 反向）
+  for (const dim of via.dimensions) {
+    const dimItems = VIA_STRENGTHS_72_SCALE.questions.filter((q) => q.dimension === dim.key);
+    assert.equal(dimItems.length, 3, `优势 ${dim.name} 应有 3 题`);
+    assert.equal(
+      dimItems.filter((q) => !q.reverse).length,
+      2,
+      `优势 ${dim.name} 应有 2 道正向题`,
+    );
+    assert.equal(
+      dimItems.filter((q) => q.reverse).length,
+      1,
+      `优势 ${dim.name} 应有 1 道反向题`,
+    );
+  }
+
+  // 每页 6 题均覆盖 6 个不同优势
+  for (let p = 0; p < 12; p++) {
+    const pageDims = new Set(
+      VIA_STRENGTHS_72_SCALE.questions.slice(p * 6, p * 6 + 6).map((q) => q.dimension),
+    );
+    assert.equal(pageDims.size, 6, `第 ${p + 1} 页应覆盖 6 个不同优势`);
+  }
+
+  // 构造同分破平测试数据：
+  // curiosity = 14 (5,5,4)
+  // creativity = 13, extremeCount=2 (5,5,3)
+  // judgment = 13, extremeCount=1, round2=5 (4,5,4)
+  // love_of_learning = 13, extremeCount=1, round2=4 (5,4,4)
+  // perspective = 12 (4,4,4)
+  // leadership = 4 (1,1,2) -> 靠后
+  const answers: Record<string, number> = {};
+  for (const q of via.questions) {
+    answers[q.id] = 3; // 默认中性 9 分
+  }
+  const setDimScores = (dimKey: string, r1: number, r2: number, r3Eff: number) => {
+    const items = via.questions.filter((q) => q.dimension === dimKey).sort((a, b) => a.order - b.order);
+    answers[items[0].id] = r1;
+    answers[items[1].id] = r2;
+    answers[items[2].id] = items[2].reverse ? 6 - r3Eff : r3Eff;
+  };
+
+  setDimScores('curiosity', 5, 5, 4); // 14
+  setDimScores('creativity', 5, 5, 3); // 13, extreme=2
+  setDimScores('judgment', 4, 5, 4); // 13, extreme=1, round2=5
+  setDimScores('love_of_learning', 5, 4, 4); // 13, extreme=1, round2=4
+  setDimScores('perspective', 4, 4, 4); // 12
+  setDimScores('leadership', 1, 1, 2); // 4
+
+  const scores = scoreScaleAnswers(via, answers);
+  assert.equal(scores.length, 24);
+  assert.equal(scores[0].dimension, '好奇心');
+  assert.equal(scores[0].rank, 1);
+  assert.equal(scores[0].level, '偏高');
+  assert.equal(scores[1].dimension, '创造力');
+  assert.equal(scores[1].rank, 2);
+  assert.equal(scores[2].dimension, '判断力');
+  assert.equal(scores[2].rank, 3);
+  assert.equal(scores[3].dimension, '热爱学习');
+  assert.equal(scores[3].rank, 4);
+  assert.equal(scores[4].dimension, '洞察力');
+  assert.equal(scores[4].rank, 5);
+  assert.equal(scores[4].level, '偏高');
+  assert.equal(scores[5].level, '均衡');
+  assert.equal(scores[23].dimension, '领导力');
+  assert.equal(scores[23].rank, 24);
+  assert.equal(scores[23].level, '偏低');
+
+  // 质检：全选 4 触发机械作答提醒
+  const allFour: Record<string, number> = {};
+  for (const q of via.questions) allFour[q.id] = 4;
+  assert.equal(runScaleQualityCheck(via, allFour, 300).reason, 'straightlining');
+
+  // 质检：20 秒答完 72 题触发过快提醒
+  assert.equal(runScaleQualityCheck(via, answers, 20).reason, 'too_fast');
+  assert.equal(runScaleQualityCheck(via, answers, 360).ok, true);
+});
+
+test('VIA 站内测评全链路：断点续答 → Top 5 对账 → 新发现按维度映射线索分类', async () => {
+  const { pg, db, userId } = await createMigratedTestDb();
+
+  const story1 = await saveStoryTool(db, userId, {
+    mode: '高光',
+    title: '临危牵头 200 人活动排期',
+    domain: '学业',
+    star: {
+      situation: '现场人员分工混乱',
+      task: '作为总负责人统筹协调 200 人',
+      action: '把复杂脉络理清并协调大家补位',
+      result: '活动圆满完成',
+    },
+    keyMoment: '退一步看清全局脉络',
+    feelings: ['投入'],
+    emotionIntensity: 4,
+    completeness: '完整',
+  });
+
+  const clue = await createClueTool(db, userId, {
+    statement: '擅长看清复杂事务的全局脉络',
+    type: '优势候选',
+    dimension: '能力',
+    keywords: ['全局', '脉络', '洞察'],
+    createdBy: '经历挖掘',
+    userStance: '认同',
+  });
+  await addEvidenceTool(db, userId, {
+    clueId: clue.id,
+    sourceType: '经历',
+    sourceRef: story1.id,
+    sourceTitle: story1.title,
+    storyId: story1.id,
+    excerpt: '退一步看清全局脉络',
+    interpretation: '展现洞察力',
+    strength: '强',
+    userConfirmed: true,
+    createdBy: '经历挖掘',
+  });
+
+  const started = await startOrResumeBuiltinAssessmentTool(db, userId, {
+    scaleId: 'via_strengths_72',
+  });
+  assert.equal(started.scale.totalQuestions, 72);
+  assert.equal(started.scale.totalPages, 12);
+  assert.equal(started.assessment.instrument, 'VIA');
+
+  await saveBuiltinAssessmentDraftTool(db, userId, {
+    assessmentId: started.assessment.id,
+    answers: { via_01: 5, via_07: 5 },
+    currentPage: 2,
+  });
+  const resumed = await startOrResumeBuiltinAssessmentTool(db, userId, {
+    scaleId: 'via_strengths_72',
+  });
+  assert.equal(resumed.resumed, true);
+  assert.equal(resumed.assessment.current_page, 2);
+
+  // 构造答卷：洞察力/好奇心/创造力/真诚/审美与欣赏 进 Top 5，领导力 排在靠后
+  const answers: Record<string, number> = {};
+  for (const q of VIA_STRENGTHS_72_SCALE.questions) {
+    if (['perspective', 'curiosity', 'creativity', 'honesty', 'appreciation_of_beauty'].includes(q.dimension)) {
+      answers[q.id] = q.reverse ? 1 : 5;
+    } else if (q.dimension === 'leadership') {
+      answers[q.id] = q.reverse ? 5 : 1;
+    } else {
+      answers[q.id] = 3;
+    }
+  }
+
+  const submitted = await submitBuiltinAssessmentTool(db, userId, {
+    assessmentId: started.assessment.id,
+    answers,
+    ignoreQualityWarning: true,
+  });
+  assert.equal(submitted.assessment.parse_status, 'completed');
+  assert.equal(submitted.assessment.scores.length, 24);
+  assert.ok(submitted.assessment.comparisons.some((c) => c.kind === '吻合' && c.target_clue_id === clue.id));
+  assert.ok(submitted.assessment.comparisons.some((c) => c.kind === '值得聊聊'));
+
+  // 回应「新发现」项（如好奇心），应按 VIA 维度配置归类为「能量来源 / 能量」
+  const newDiscovery = submitted.assessment.comparisons.find(
+    (c) => c.kind === '新发现' && c.dimension.includes('好奇心'),
+  );
+  assert.ok(newDiscovery, '应包含好奇心新发现对照项');
+  const newResp = await respondAssessmentComparisonTool(db, userId, {
+    assessmentId: submitted.assessment.id,
+    comparisonId: newDiscovery.id,
+    action: 'note_new',
+  });
+  assert.equal(newResp.createdClue.type, '能量来源');
+  assert.equal(newResp.createdClue.dimension, '能量');
 
   await pg.close();
 });

@@ -1,3 +1,5 @@
+import type { ClueType, DimensionType } from './types.ts';
+
 export type ScaleQuestionType = 'likert_5' | 'forced_choice' | 'ranking';
 
 export type ScaleScoringMode = 'dimension_score' | 'top_k_rank' | 'type_profile';
@@ -22,6 +24,9 @@ export interface ScaleQuestion {
 export interface ScaleDimensionSpec {
   key: string;
   name: string;
+  group?: string;
+  clueType?: ClueType;
+  clueDimension?: DimensionType;
   highExp: string;
   midExp: string;
   lowExp: string;
@@ -38,6 +43,7 @@ export interface ScaleDefinition {
   estimatedMinutes: string;
   questionType: ScaleQuestionType;
   scoringMode: ScaleScoringMode;
+  topK?: number;
   pageSize: number;
   countsAsEvidence: boolean;
   options: ScaleOption[];
@@ -54,6 +60,7 @@ export interface ScaleSummary {
   estimatedMinutes: string;
   questionType: ScaleQuestionType;
   scoringMode: ScaleScoringMode;
+  topK?: number;
   pageSize: number;
   totalQuestions: number;
   totalPages: number;
@@ -77,4 +84,6 @@ export interface ScaleScoreItem {
   explanation: string;
   level?: '偏高' | '均衡' | '偏低';
   rawMean?: number;
+  rank?: number;
+  group?: string;
 }

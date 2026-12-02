@@ -43,6 +43,7 @@ export function computeHomeStateKind(state: any): HomeStateKind {
 
 export function HomeView({
   state,
+  builtinScales = [],
   justCompletedGoal,
   onDismissGoalBanner,
   isBusy,
@@ -59,6 +60,7 @@ export function HomeView({
   onOpenAllStories,
 }: {
   state: any;
+  builtinScales?: Array<{ id: string; totalQuestions: number }>;
   justCompletedGoal?: boolean;
   onDismissGoalBanner?: () => void;
   isBusy?: boolean;
@@ -1070,7 +1072,10 @@ export function HomeView({
                     const done = list.filter((a) => a.parse_status === 'completed');
                     if (draft) {
                       const cnt = draft.draft_answers ? Object.keys(draft.draft_answers).length : 0;
-                      return `答题中 (${cnt}/50)`;
+                      const total =
+                        builtinScales.find((s) => s.id === draft.scale_id)?.totalQuestions ||
+                        (draft.scale_id === 'via_strengths_72' ? 72 : 50);
+                      return `答题中 (${cnt}/${total})`;
                     }
                     if (done.length > 0) return `已完成 ${done.length} 份`;
                     return '自测 / 上传';

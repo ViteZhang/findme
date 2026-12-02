@@ -1,0 +1,382 @@
+import type { ScaleDefinition } from '../../src/domain/scales.ts';
+
+/**
+ * 自研 VIA 性格优势量表（VIA-72 精编版）
+ * 基于积极心理学 6 大美德 × 24 项性格优势框架原创编写：
+ * 每项优势 3 题（视角 A 日常倾向 + 视角 B 能量与情境 + 视角 C 温和反向核验），
+ * 共 72 题，分 12 页（每页 6 题），跨美德交错排布，适配「照见」温和、能量导向的故事对账体系。
+ */
+export const VIA_STRENGTHS_72_SCALE: ScaleDefinition = {
+  id: 'via_strengths_72',
+  instrument: 'VIA',
+  title: 'VIA 性格优势（自研精编版）',
+  subtitle: '72 道日常倾向题 · 12 页（每页 6 题）· 约 8–10 分钟',
+  introCoachMessage:
+    '一共 72 道关于平时做事习惯和感受的小题，分成 12 页、每页 6 题，大概 8–10 分钟，中途离开会自动保存。这里测的不是“好不好、高不高级”，而是你平时最顺手、最容易自然用出来的几项优势。按你最真实的状态选就好，不用选“听起来更正确”的那个；测完我们拿它和你讲过的故事对对账。',
+  estimatedMinutes: '8–10 分钟',
+  questionType: 'likert_5',
+  scoringMode: 'top_k_rank',
+  topK: 5,
+  pageSize: 6,
+  countsAsEvidence: true,
+  options: [
+    { value: 1, label: '很不符合', shortLabel: '很不符合' },
+    { value: 2, label: '较不符合', shortLabel: '较不符合' },
+    { value: 3, label: '说不好', shortLabel: '说不好' },
+    { value: 4, label: '较符合', shortLabel: '较符合' },
+    { value: 5, label: '非常符合', shortLabel: '非常符合' },
+  ],
+  dimensions: [
+    // 1. 智慧与知识（Wisdom）
+    {
+      key: 'creativity',
+      name: '创造力',
+      group: '智慧与知识',
+      clueType: '优势候选',
+      clueDimension: '能力',
+      highExp: '面对常规问题时，常能跳出既定框架，想到更新颖或更巧妙的做法',
+      midExp: '多数时候按稳妥方法推进，需要突破时也能想出新点子',
+      lowExp: '更看重成熟可靠的做法，不太追求为了不同而刻意求新',
+    },
+    {
+      key: 'curiosity',
+      name: '好奇心',
+      group: '智慧与知识',
+      clueType: '能量来源',
+      clueDimension: '能量',
+      highExp: '对新鲜事物、陌生领域和“为什么”有持续探索欲，容易在探索中获得能量',
+      midExp: '对感兴趣的话题会主动深挖，对无关领域则保持平常心',
+      lowExp: '更愿意把精力聚焦在熟悉、确定的事务上，不太爱四处尝鲜',
+    },
+    {
+      key: 'judgment',
+      name: '判断力',
+      group: '智慧与知识',
+      clueType: '优势候选',
+      clueDimension: '能力',
+      highExp: '做决定前习惯多角度权衡证据与利弊，不容易被单一声音带偏',
+      midExp: '重要决策时会认真评估，日常小事则更凭直觉快速处理',
+      lowExp: '更依赖直觉、经验或信任之人的建议，不太爱反复推演',
+    },
+    {
+      key: 'love_of_learning',
+      name: '热爱学习',
+      group: '智慧与知识',
+      clueType: '能量来源',
+      clueDimension: '能量',
+      highExp: '享受系统掌握新技能或新知识的过程，学懂一件事本身就会带来满足感',
+      midExp: '遇到工作生活需要时会认真去学，偏重实用导向',
+      lowExp: '更偏向在实操和经验中积累，不太享受专门啃书或系统学习',
+    },
+    {
+      key: 'perspective',
+      name: '洞察力',
+      group: '智慧与知识',
+      clueType: '优势候选',
+      clueDimension: '能力',
+      highExp: '容易从纷杂现象里看到全局脉络和本质，常能给身边人提供有启发性的视角',
+      midExp: '熟悉领域里能看清关键点，复杂局势下会借力他人视角',
+      lowExp: '更关注眼前具体细节和当下行动，不太习惯站在高处做抽象俯瞰',
+    },
+
+    // 2. 勇气（Courage）
+    {
+      key: 'bravery',
+      name: '勇敢',
+      group: '勇气',
+      clueType: '优势候选',
+      clueDimension: '性格',
+      highExp: '面对困难、风险或分歧时，即便心里打鼓也愿意顶着压力表态或行动',
+      midExp: '关乎底线时会站出来，平时更倾向稳妥推进',
+      lowExp: '更注重规避不必要的风险与正面冲突，倾向先观察再行动',
+    },
+    {
+      key: 'perseverance',
+      name: '坚持',
+      group: '勇气',
+      clueType: '优势候选',
+      clueDimension: '能力',
+      highExp: '认定的事能扛住枯燥与波折，习惯把开头的目标稳稳推进到终点',
+      midExp: '目标清晰且有价值时能坚持到底，发现不值当时也会及时调整',
+      lowExp: '更看重灵活转向和当下反馈，容易对漫长枯燥的过程失去耐性',
+    },
+    {
+      key: 'honesty',
+      name: '真诚',
+      group: '勇气',
+      clueType: '价值观',
+      clueDimension: '价值观',
+      highExp: '表达与处事注重表里如一，不太喜欢客套敷衍，重视真实与坦诚',
+      midExp: '多数场合真实直接，也会顾及分寸做温和表达',
+      lowExp: '在不同场合更注重圆融适配，倾向隐藏部分真实想法以避免摩擦',
+    },
+    {
+      key: 'zest',
+      name: '活力',
+      group: '勇气',
+      clueType: '能量来源',
+      clueDimension: '能量',
+      highExp: '对日常事务常带有充沛的投入感与热忱，做事时容易全情进入状态',
+      midExp: '遇到对胃口的事会很有干劲，平时节奏比较平稳',
+      lowExp: '平时更偏向沉静、低耗能的节奏，不太容易表现出高昂的热情',
+    },
+
+    // 3. 仁爱（Humanity）
+    {
+      key: 'love',
+      name: '爱与联结',
+      group: '仁爱',
+      clueType: '能量来源',
+      clueDimension: '关系',
+      highExp: '非常看重亲近、互信的深度关系，在彼此滋养的联结中容易获得踏实感',
+      midExp: '重视核心亲密关系，同时也需要保留一定的个人空间',
+      lowExp: '更习惯独立自处，不太依赖紧密的情感绑定来获得安全感',
+    },
+    {
+      key: 'kindness',
+      name: '友善',
+      group: '仁爱',
+      clueType: '优势候选',
+      clueDimension: '关系',
+      highExp: '乐于照顾和成全他人，看到别人有需要时往往会自然伸出援手',
+      midExp: '愿意在力所能及的范围内帮忙，同时会守住自己的边界',
+      lowExp: '更偏向先照顾好分内之事，通常只在对方明确求助时再介入',
+    },
+    {
+      key: 'social_intelligence',
+      name: '社交智慧',
+      group: '仁爱',
+      clueType: '优势候选',
+      clueDimension: '关系',
+      highExp: '能敏锐察觉他人的情绪、潜台词与场合氛围，懂得顺势调整沟通方式',
+      midExp: '熟悉的环境里能读懂人心，复杂社交场合偶尔会觉得耗神',
+      lowExp: '更习惯就事论事、直来直去，不太花精力揣摩言外之意',
+    },
+
+    // 4. 公正（Justice）
+    {
+      key: 'teamwork',
+      name: '团队精神',
+      group: '公正',
+      clueType: '优势候选',
+      clueDimension: '关系',
+      highExp: '有较强的集体责任感，愿意为了团队共同目标补位协作、承担分内角色',
+      midExp: '团队需要时能好好配合，也同样适应独立负责自己的模块',
+      lowExp: '更擅长并享受独立作战，集体协作有时会觉得束手束脚',
+    },
+    {
+      key: 'fairness',
+      name: '公平',
+      group: '公正',
+      clueType: '价值观',
+      clueDimension: '价值观',
+      highExp: '评判事情看重规则一致与一视同仁，不太容易因为亲疏远近而偏心',
+      midExp: '大原则上讲求公平，具体情境里也会兼顾人情与弹性',
+      lowExp: '做判断时更看重具体关系、情境或结果效率，不太拘泥统一尺度',
+    },
+    {
+      key: 'leadership',
+      name: '领导力',
+      group: '公正',
+      clueType: '优势候选',
+      clueDimension: '能力',
+      highExp: '在群体需要定方向、分任务或稳节奏时，能自然站出来组织协调大家往前走',
+      midExp: '熟悉的事情愿意带头牵头，不熟悉时乐于配合他人统筹',
+      lowExp: '更喜欢专注做好自己的专业部分，不太热衷统筹协调和带队',
+    },
+
+    // 5. 节制（Temperance）
+    {
+      key: 'forgiveness',
+      name: '宽容',
+      group: '节制',
+      clueType: '优势候选',
+      clueDimension: '关系',
+      highExp: '面对他人的无心之失或过往摩擦，较容易放下旧怨、不长期纠结记恨',
+      midExp: '小摩擦很快能翻篇，涉及原则底线的事则需要时间消化',
+      lowExp: '对被冒犯或失信的事记性较深，很难轻易翻篇或重新信任',
+    },
+    {
+      key: 'humility',
+      name: '谦逊',
+      group: '节制',
+      clueType: '优势候选',
+      clueDimension: '性格',
+      highExp: '取得成绩时倾向实事求是，不爱自我吹嘘，愿意看见他人和运气的功劳',
+      midExp: '平时低调务实，必要场合也能坦然展示自己的成果',
+      lowExp: '习惯主动表达自己的亮点与贡献，认为实力需要被直接看见',
+    },
+    {
+      key: 'prudence',
+      name: '谨慎',
+      group: '节制',
+      clueType: '行为模式',
+      clueDimension: '能力',
+      highExp: '行动前习惯预判风险和后果，说话做事留有余地，较少因一时冲动后悔',
+      midExp: '大事上审慎稳妥，小事上也能果断拍板',
+      lowExp: '更倾向边做边试、快速行动，不太喜欢过度瞻前顾后',
+    },
+    {
+      key: 'self_regulation',
+      name: '自律',
+      group: '节制',
+      clueType: '优势候选',
+      clueDimension: '能力',
+      highExp: '对自己的作息、情绪和冲动有较强的把控力，定下的习惯和边界容易守住',
+      midExp: '重要阶段能收紧节奏管住自己，平时允许适度放松',
+      lowExp: '更偏向顺应当下感受和灵感，面对严格约束容易感到紧绷',
+    },
+
+    // 6. 超越（Transcendence）
+    {
+      key: 'appreciation_of_beauty',
+      name: '审美与欣赏',
+      group: '超越',
+      clueType: '能量来源',
+      clueDimension: '能量',
+      highExp: '对自然风景、艺术作品、精妙设计或他人的闪光点很敏锐，常能从中获得愉悦',
+      midExp: '遇到特别打动人的美或巧思会驻足欣赏，平时偏务实',
+      lowExp: '更看重事物的功能与实用价值，不太容易为美感本身停下脚步',
+    },
+    {
+      key: 'gratitude',
+      name: '感恩',
+      group: '超越',
+      clueType: '能量来源',
+      clueDimension: '性格',
+      highExp: '容易留意到生活中的善意、帮助与小确幸，并习惯在心里或口头表达谢意',
+      midExp: '对重要帮助会铭记在心，日常顺遂时有时会习以为常',
+      lowExp: '注意力更容易落在待改进的问题上，较少刻意停下来体会感谢',
+    },
+    {
+      key: 'hope',
+      name: '希望',
+      group: '超越',
+      clueType: '优势候选',
+      clueDimension: '性格',
+      highExp: '面对不确定或低谷时，仍倾向相信局面能往好的方向走，并愿意为此提前行动',
+      midExp: '总体偏理性乐观，压力特别大时也会短暂怀疑',
+      lowExp: '习惯先做最坏打算来保护自己，对未来保持审慎观望',
+    },
+    {
+      key: 'humor',
+      name: '幽默',
+      group: '超越',
+      clueType: '优势候选',
+      clueDimension: '关系',
+      highExp: '善于捕捉生活里的趣味和反差，能用轻松诙谐的方式化解尴尬、拉近距离',
+      midExp: '熟人面前会开玩笑调剂气氛，正式场合偏克制',
+      lowExp: '交流风格偏认真直接，不太习惯用段子或调侃来活跃气氛',
+    },
+    {
+      key: 'meaning',
+      name: '意义感',
+      group: '超越',
+      clueType: '价值观',
+      clueDimension: '价值观',
+      highExp: '在意自己所做的事是否与更大的价值、信念或长期方向相连，有意义感时动力很足',
+      midExp: '希望做事有价值，同时也能接受阶段性的务实过渡',
+      lowExp: '更看重眼前具体的结果、体验与现实回报，不太爱追问宏大意义',
+    },
+  ],
+  questions: [
+    // ==================== 第 1 轮：日常行为倾向（第 1–4 页，全部正向） ====================
+    // 第 1 页（1–6）
+    { id: 'via_01', order: 1, dimension: 'creativity', reverse: false, text: '遇到棘手问题时，我常能跳出常规思路，想出让人眼前一亮的新办法' },
+    { id: 'via_02', order: 2, dimension: 'bravery', reverse: false, text: '即使一件事有压力或可能遭到反对，只要觉得该做，我还是会往前迈出一步' },
+    { id: 'via_03', order: 3, dimension: 'love', reverse: false, text: '在亲近、互信的关系里敞开心扉，对我来说是非常自然且重要的事' },
+    { id: 'via_04', order: 4, dimension: 'teamwork', reverse: false, text: '在团队里做事时，我通常会自觉把分内那块兜稳，不让大家掉链子' },
+    { id: 'via_05', order: 5, dimension: 'forgiveness', reverse: false, text: '如果别人不是出于恶意冒犯了我，事情过去后我通常比较容易翻篇' },
+    { id: 'via_06', order: 6, dimension: 'appreciation_of_beauty', reverse: false, text: '看到好看的光影、精巧的设计或打动人的细节时，我常常会忍不住停下来多看几眼' },
+
+    // 第 2 页（7–12）
+    { id: 'via_07', order: 7, dimension: 'curiosity', reverse: false, text: '碰到没接触过的新领域或新现象，我心里很容易冒出“这背后是怎么回事”的念头' },
+    { id: 'via_08', order: 8, dimension: 'perseverance', reverse: false, text: '只要是自己定下的重要目标，中间遇到波折或枯燥阶段，我也会尽量把它做完' },
+    { id: 'via_09', order: 9, dimension: 'kindness', reverse: false, text: '看到身边人手忙脚乱或遇到难处，我往往会顺手帮一把，不太计较回报' },
+    { id: 'via_10', order: 10, dimension: 'fairness', reverse: false, text: '处理分配或评判问题时，我会尽量一视同仁，不因为跟谁关系更近就偏心' },
+    { id: 'via_11', order: 11, dimension: 'humility', reverse: false, text: '把一件事做得很出色时，我更习惯让结果自己说话，不太爱到处炫耀' },
+    { id: 'via_12', order: 12, dimension: 'gratitude', reverse: false, text: '平时生活中收到一点善意或顺心的事，我很容易留意到，心里会觉得挺暖的' },
+
+    // 第 3 页（13–18）
+    { id: 'via_13', order: 13, dimension: 'judgment', reverse: false, text: '做重要决定之前，我习惯把正反两面的信息和可能后果都先理一遍，再拍板' },
+    { id: 'via_14', order: 14, dimension: 'honesty', reverse: false, text: '和人相处时，我更喜欢有话直说、表里如一，不太习惯戴着面具客套' },
+    { id: 'via_15', order: 15, dimension: 'social_intelligence', reverse: false, text: '在聊天或开会时，我往往能很快察觉到对方没说出口的情绪和真实顾虑' },
+    { id: 'via_16', order: 16, dimension: 'leadership', reverse: false, text: '当一群人不知道该怎么推进时，我常常会自然站出来理出方向、分配好各自的任务' },
+    { id: 'via_17', order: 17, dimension: 'prudence', reverse: false, text: '开口表态或采取行动之前，我通常会先想一步“这样做会不会留下隐患”' },
+    { id: 'via_18', order: 18, dimension: 'hope', reverse: false, text: '就算眼下处境不太明朗，我心里还是倾向于相信后面会有转机和办法' },
+
+    // 第 4 页（19–24）
+    { id: 'via_19', order: 19, dimension: 'love_of_learning', reverse: false, text: '哪怕没有考试或工作硬性要求，我也经常会主动找资料、课程或书来学新东西' },
+    { id: 'via_20', order: 20, dimension: 'zest', reverse: false, text: '面对新的一天或手头要做的事，我通常能带着比较饱满的精气神投入进去' },
+    { id: 'via_21', order: 21, dimension: 'humor', reverse: false, text: '在日常聊天里，我经常能顺口抛出一句俏皮话或有趣的比喻，把大家逗乐' },
+    { id: 'via_22', order: 22, dimension: 'self_regulation', reverse: false, text: '给自己定下的作息、计划或克制原则，大多数时候我都能比较稳地守住' },
+    { id: 'via_23', order: 23, dimension: 'perspective', reverse: false, text: '别人纠结于一团乱麻的具体细节时，我常能退一步帮大家看清整件事的核心脉络' },
+    { id: 'via_24', order: 24, dimension: 'meaning', reverse: false, text: '做长期选择时，我很在意这件事是不是符合我内心认同的价值，而不只是有没有好处' },
+
+    // ==================== 第 2 轮：能量与情境表现（第 5–8 页，全部正向） ====================
+    // 第 5 页（25–30）
+    { id: 'via_25', order: 25, dimension: 'creativity', reverse: false, text: '允许我自己重新设计玩法、不照搬旧模板的任务，往往最能让我兴奋起来' },
+    { id: 'via_26', order: 26, dimension: 'bravery', reverse: false, text: '当大家都因为怕麻烦而保持沉默时，我愿意做那个先说出真话或先挑头的人' },
+    { id: 'via_27', order: 27, dimension: 'love', reverse: false, text: '和真正信任的家人或朋友深度相处、彼此照顾，总能让我重新充上电' },
+    { id: 'via_28', order: 28, dimension: 'teamwork', reverse: false, text: '看到大家因为互相补位、齐心协力把事做成，比我一个人单打独斗更有成就感' },
+    { id: 'via_29', order: 29, dimension: 'forgiveness', reverse: false, text: '比起一直耿耿于怀，我觉得给别人（也给自己）一个重新开始的机会会轻松很多' },
+    { id: 'via_30', order: 30, dimension: 'appreciation_of_beauty', reverse: false, text: '遇到一段极好的文字、音乐、风景或别人精湛的专业表现，我会由衷地感到愉悦和被滋养' },
+
+    // 第 6 页（31–36）
+    { id: 'via_31', order: 31, dimension: 'curiosity', reverse: false, text: '去陌生地方、聊没听过的行业，或者拆解一个新工具的用法，通常会让我越聊越精神' },
+    { id: 'via_32', order: 32, dimension: 'perseverance', reverse: false, text: '把一件需要长期死磕的事一步步啃下来，收尾那一刻的踏实感对我很有吸引力' },
+    { id: 'via_33', order: 33, dimension: 'kindness', reverse: false, text: '知道自己刚才的举手之劳真的帮别人解了围，心里会冒出很实在的开心' },
+    { id: 'via_34', order: 34, dimension: 'fairness', reverse: false, text: '看到有人因为不公的规则被亏待时，我心里会明显觉得别扭，很想替对方争个公道' },
+    { id: 'via_35', order: 35, dimension: 'humility', reverse: false, text: '团队做成一件事后，我更愿意把功劳和感谢分给一起出力的伙伴，而不是只强调自己' },
+    { id: 'via_36', order: 36, dimension: 'gratitude', reverse: false, text: '别人帮过我的大小忙，我通常会放在心上，并习惯找机会认真向对方表达谢意' },
+
+    // 第 7 页（37–42）
+    { id: 'via_37', order: 37, dimension: 'judgment', reverse: false, text: '如果新证据证明我之前的看法不对，我能够接受并及时修正自己的判断' },
+    { id: 'via_38', order: 38, dimension: 'honesty', reverse: false, text: '哪怕说实话会让当下有点小尴尬，我也尽量不靠编借口或说违心话来糊弄过去' },
+    { id: 'via_39', order: 39, dimension: 'social_intelligence', reverse: false, text: '遇到气氛僵住或双方有误会时，我往往知道怎么开口才能让彼此都舒服一点' },
+    { id: 'via_40', order: 40, dimension: 'leadership', reverse: false, text: '负责统筹协调大家、把不同人的长处拧成一股绳推进目标，这件事我做起来比较顺手' },
+    { id: 'via_41', order: 41, dimension: 'prudence', reverse: false, text: '临近重要节点时，提前把可能出岔子的地方想周全并留好备选方案，会让我特别安心' },
+    { id: 'via_42', order: 42, dimension: 'hope', reverse: false, text: '遇到挫折后，我通常不会停在抱怨里太久，而是会很快开始琢磨下一步怎么翻盘' },
+
+    // 第 8 页（43–48）
+    { id: 'via_43', order: 43, dimension: 'love_of_learning', reverse: false, text: '把一个原本一知半解的知识或技能彻底学透、融会贯通，这个过程本身就让我很有能量' },
+    { id: 'via_44', order: 44, dimension: 'zest', reverse: false, text: '做自己认可的事情时，我很容易全情投入，身边人常能感受到我的干劲和感染力' },
+    { id: 'via_45', order: 45, dimension: 'humor', reverse: false, text: '气氛紧张或大家都很疲惫的时候，我常能用一句轻松的调侃帮大家缓过劲来' },
+    { id: 'via_46', order: 46, dimension: 'self_regulation', reverse: false, text: '情绪上头或者特别想偷懒拖延的时候，我通常能及时拉住自己，按原计划把该做的做完' },
+    { id: 'via_47', order: 47, dimension: 'perspective', reverse: false, text: '朋友或同事遇到人生或工作难题时，常愿意找我聊聊，因为我容易帮他们看清局势' },
+    { id: 'via_48', order: 48, dimension: 'meaning', reverse: false, text: '只要觉得手头的事对他人或自己有真实意义，即便过程辛苦一点，我也会干得很有劲' },
+
+    // ==================== 第 3 轮：温和反向核验（第 9–12 页，全部 reverse: true） ====================
+    // 第 9 页（49–54）
+    { id: 'via_49', order: 49, dimension: 'creativity', reverse: true, text: '比起自己另辟蹊径，我平时更安心于直接沿用别人已经验证好的成熟做法' },
+    { id: 'via_50', order: 50, dimension: 'bravery', reverse: true, text: '遇到可能引发争执或不确定风险的事，我通常更倾向先避开，不轻易出头' },
+    { id: 'via_51', order: 51, dimension: 'love', reverse: true, text: '比起建立非常亲密的情感联结，我平时其实更习惯各自独立、保持一点距离' },
+    { id: 'via_52', order: 52, dimension: 'teamwork', reverse: true, text: '如果有的选，我其实不太喜欢集体协作，更偏好自己一个人把事干完' },
+    { id: 'via_53', order: 53, dimension: 'forgiveness', reverse: true, text: '别人如果曾经伤害或怠慢过我，我很长一段时间里都很难真正放下这件事' },
+    { id: 'via_54', order: 54, dimension: 'appreciation_of_beauty', reverse: true, text: '我平时更看重东西好不好用，很少专门花心思去欣赏风景、艺术或设计美感' },
+
+    // 第 10 页（55–60）
+    { id: 'via_55', order: 55, dimension: 'curiosity', reverse: true, text: '和当前工作生活没有直接关系的新鲜事物，我一般不太提得起兴趣去了解' },
+    { id: 'via_56', order: 56, dimension: 'perseverance', reverse: true, text: '一件事如果周期拉得太长、迟迟看不到反馈，我很容易中途分心或干脆换个方向' },
+    { id: 'via_57', order: 57, dimension: 'kindness', reverse: true, text: '除非对方明确开口求助，否则我一般不太会主动去操心或介入别人的难处' },
+    { id: 'via_58', order: 58, dimension: 'fairness', reverse: true, text: '具体处理事情时，我更看重眼下的效率和交情，不太会死守一套统一的标准' },
+    { id: 'via_59', order: 59, dimension: 'humility', reverse: true, text: '如果我做出了成绩却没被大家注意到，我心里会挺不甘心，会想办法让别人知道' },
+    { id: 'via_60', order: 60, dimension: 'gratitude', reverse: true, text: '平时一忙起来，我很容易把顺利的事当成理所当然，很少停下来体会感谢' },
+
+    // 第 11 页（61–66）
+    { id: 'via_61', order: 61, dimension: 'judgment', reverse: true, text: '做决定时我常常凭第一感觉就拍板了，不太耐烦把各种利弊和反例都查清楚' },
+    { id: 'via_62', order: 62, dimension: 'honesty', reverse: true, text: '为了场面好看或省得解释，我有时会顺着对方的话说，哪怕心里并不这么想' },
+    { id: 'via_63', order: 63, dimension: 'social_intelligence', reverse: true, text: '我不太擅长琢磨别人的言外之意，有时候话说完了才后知后觉气氛不对' },
+    { id: 'via_64', order: 64, dimension: 'leadership', reverse: true, text: '在群体里我更喜欢当配合执行的成员，不太愿意揽下带队和做决定的责任' },
+    { id: 'via_65', order: 65, dimension: 'prudence', reverse: true, text: '我做事偏果断随性，经常是先干起来再说，不太习惯提前把所有风险都算一遍' },
+    { id: 'via_66', order: 66, dimension: 'hope', reverse: true, text: '面对不确定的未来，我往往会先往最坏的可能去想，不太容易保持乐观' },
+
+    // 第 12 页（67–72）
+    { id: 'via_67', order: 67, dimension: 'love_of_learning', reverse: true, text: '如果不是现实生活或工作逼着要学，我很少会专门花时间去系统钻研新知识' },
+    { id: 'via_68', order: 68, dimension: 'zest', reverse: true, text: '平时大多数日子里，我更像是在按部就班地完成任务，很少感到特别兴奋有劲' },
+    { id: 'via_69', order: 69, dimension: 'humor', reverse: true, text: '我平时说话偏认真实在，不太擅长也不太习惯用开玩笑的方式活跃气氛' },
+    { id: 'via_70', order: 70, dimension: 'self_regulation', reverse: true, text: '遇到诱惑或者心情烦躁时，我定好的计划和原则常常容易松动' },
+    { id: 'via_71', order: 71, dimension: 'perspective', reverse: true, text: '面对复杂情况时，我通常更关注眼前具体该干哪一步，不太习惯做全局性的抽象分析' },
+    { id: 'via_72', order: 72, dimension: 'meaning', reverse: true, text: '比起追问一件事背后的长期意义，我更看重眼下能不能拿到实实在在的结果' },
+  ],
+};

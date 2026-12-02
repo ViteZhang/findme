@@ -550,11 +550,108 @@ function heuristicParseAssessmentText(rawText: string): ParsedAssessmentPayload 
   return null;
 }
 
-function buildRuleBasedComparisons(
-  scores: Array<{ dimension: string; score: number | string; explanation: string }>,
+const VIA_CLUE_KEYWORDS: Record<string, RegExp> = {
+  创造力: /(创意|创造|新点子|创新|打破|另辟蹊径|设计)/,
+  好奇心: /(好奇|探索|新鲜|拆解|研究|未知)/,
+  判断力: /(判断|分析|权衡|逻辑|理清|客观|评估)/,
+  热爱学习: /(学习|钻研|看书|吸收|掌握|新技能)/,
+  洞察力: /(洞察|全局|脉络|本质|梳理|结构|透彻)/,
+  勇敢: /(勇敢|直言|顶住|表态|敢于|底线|挑战)/,
+  坚持: /(坚持|死磕|韧性|扛住|推进|落地|到底)/,
+  真诚: /(真诚|坦诚|直说|真实|表里如一)/,
+  活力: /(活力|热情|投入|干劲|兴奋|精力)/,
+  爱与联结: /(亲密|信任|关系|陪伴|联结|在意)/,
+  友善: /(友善|照顾|帮忙|体谅|善良|支持)/,
+  社交智慧: /(察觉|情绪|氛围|沟通|共情|读懂)/,
+  团队精神: /(团队|协作|补位|配合|集体)/,
+  公平: /(公平|公正|一视同仁|规则|底线)/,
+  领导力: /(统筹|组织|带队|牵头|协调|负责人|200\s*人)/,
+  宽容: /(宽容|翻篇|放下|包容)/,
+  谦逊: /(谦逊|低调|务实|不居功)/,
+  谨慎: /(谨慎|审慎|风险|稳妥|周全|备选)/,
+  自律: /(自律|计划|条理|克制|规律|守住)/,
+  审美与欣赏: /(审美|美感|艺术|风景|细节|设计)/,
+  感恩: /(感恩|感谢|善意|珍惜)/,
+  希望: /(希望|乐观|转机|翻盘|相信)/,
+  幽默: /(幽默|逗乐|调侃|轻松|玩笑)/,
+  意义感: /(意义|价值|信念|方向|帮助他人)/,
+};
+
+function buildTopKRuleComparisons(
+  scores: ScaleScoreItem[],
   activeClues: ClueRecord[],
   stories: StoryRecord[],
 ): AssessmentComparisonItem[] {
+  const comparisons: AssessmentComparisonItem[] = [];
+  const usedClueIds = new Set<string>();
+  const topItems = scores.slice(0, 5);
+
+  for (const sc of topItems) {
+    if (comparisons.length >= 4) break;
+    const kw = VIA_CLUE_KEYWORDS[sc.dimension];
+    const matchedClue = kw
+      ? activeClues.find((c) => !usedClueIds.has(c.id) && kw.test(c.statement))
+      : undefined;
+
+    if (matchedClue) {
+      usedClueIds.add(matchedClue.id);
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: '吻合',
+        dimension: `${sc.dimension} Top ${sc.rank || comparisons.length + 1}`,
+        title: `${sc.dimension}（Top ${sc.rank || comparisons.length + 1}）↔ 已有线索`,
+        description: `测评把「${sc.dimension}」排在你的前五优势（${sc.score}），和你之前体现的「${matchedClue.statement}」很呼应。你觉得准吗？`,
+        target_clue_id: matchedClue.id,
+        status: 'pending',
+      });
+    } else {
+      const rankNum = sc.rank || comparisons.length + 1;
+      comparisons.push({
+        id: `cmp_${comparisons.length + 1}`,
+        kind: '新发现',
+        dimension: `${sc.dimension} Top ${rankNum}`,
+        title: `${sc.dimension}（Top ${rankNum}）`,
+        description: `测评显示「${sc.dimension}」排在你的前五优势（${sc.score}）：${sc.explanation}。平时做这类事时，你是觉得越做越有劲，还是偏责任驱动？`,
+        status: 'pending',
+      });
+    }
+  }
+
+  // 若故事里出现高频相关行为但测评排在后 6 位，补充一条「值得聊聊」的反差对照
+  if (comparisons.length < 5 && stories.length > 0 && scores.length >= 10) {
+    const bottomItems = scores.slice(-6);
+    for (const lowSc of bottomItems) {
+      const kw = VIA_CLUE_KEYWORDS[lowSc.dimension];
+      if (!kw) continue;
+      const storyMatch = stories.find((s) =>
+        kw.test(`${s.title} ${s.star.task} ${s.star.action} ${s.key_moment}`),
+      );
+      if (storyMatch) {
+        comparisons.push({
+          id: `cmp_${comparisons.length + 1}`,
+          kind: '值得聊聊',
+          dimension: `${lowSc.dimension} 靠后`,
+          title: `${lowSc.dimension} 靠后 ↔ ${storyMatch.title}`,
+          description: `「${lowSc.dimension}」在这次排序里比较靠后（${lowSc.score}），但你在「${storyMatch.title}」里其实用到了类似动作。当时是情境逼出来的，还是做起来比较耗神？`,
+          status: 'pending',
+        });
+        break;
+      }
+    }
+  }
+
+  return comparisons.slice(0, 5);
+}
+
+function buildRuleBasedComparisons(
+  scores: ScaleScoreItem[],
+  activeClues: ClueRecord[],
+  stories: StoryRecord[],
+): AssessmentComparisonItem[] {
+  if (scores.some((s) => typeof s.rank === 'number')) {
+    return buildTopKRuleComparisons(scores, activeClues, stories);
+  }
+
   const comparisons: AssessmentComparisonItem[] = [];
   const structClue = activeClues.find((c) => /(梳理|结构|计划|条理|流程|靠谱)/.test(c.statement));
   const leadStory = stories.find((s) =>
@@ -709,9 +806,10 @@ function buildRuleBasedComparisons(
 
 async function buildAssessmentComparisons(
   instrument: string,
-  scores: Array<{ dimension: string; score: number | string; explanation: string }>,
+  scores: ScaleScoreItem[],
   activeClues: ClueRecord[],
   stories: StoryRecord[],
+  opts?: { scoringMode?: string; topK?: number },
 ): Promise<AssessmentComparisonItem[]> {
   const fallback = buildRuleBasedComparisons(scores, activeClues, stories);
   const hasApiKey = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
@@ -720,6 +818,14 @@ async function buildAssessmentComparisons(
   }
 
   try {
+    const isTopK = opts?.scoringMode === 'top_k_rank' || scores.some((s) => typeof s.rank === 'number');
+    const topK = opts?.topK ?? 5;
+    const scoreContext = isTopK
+      ? {
+          topStrengths: scores.slice(0, topK),
+          lowerFrequencyStrengths: scores.slice(-3),
+        }
+      : { scores };
     const clueBriefs = activeClues.slice(0, 15).map((c) => ({
       id: c.id,
       statement: c.statement,
@@ -749,17 +855,18 @@ async function buildAssessmentComparisons(
       systemInstruction: `你是「照见」自我探索教练的测评对照分析器。
 请根据用户的「${instrument}」维度分数、已有线索和真实故事，挑出 3 到 5 条最有价值的对照项，帮助用户把测评结果和真实经历交叉印证。
 严格遵守以下规则：
-1. kind 只能是 "吻合"、"值得聊聊"（分数与某段真实故事/线索存在反差或张力）、"新发现"（测评突出但对话中尚未聊到的特质）。
+1. kind 只能是 "吻合"、"值得聊聊"（分数与某段真实故事/线索存在反差或张力，或需辨别“真优势 vs 习得技能”）、"新发现"（测评突出但对话中尚未聊到的特质）。
 2. 当 kind 为 "吻合" 时，target_clue_id 必须严格等于已有线索列表中的某个 id；如果找不到明确对应的已有线索，请改为 "新发现" 且 target_clue_id 为 null。
-3. description 必须是温和、克制、大白话的 1-2 句教练追问（严禁贴“你是XX型人”标签，严禁堆砌临床术语），并在句末自然发问（如“你觉得准吗？”“你怎么看这一点？”）。
-4. 只输出严格 JSON：{"comparisons":[{"kind":"吻合|值得聊聊|新发现","dimension":"尽责性 高","title":"简短标题","description":"教练追问","target_clue_id":null}]}`,
+3. ${isTopK ? '本次量表为排名型优势测评（重点看 Top 5 标志性优势与靠后项的对照），注意不要把靠后项说成缺陷，而是聚焦“平时较少优先调用”或“是否靠耗能硬撑出来”。' : '避免机械照搬维度名，尽量结合具体故事场景提问。'}
+4. description 必须是温和、克制、大白话的 1-2 句教练追问（严禁贴“你是XX型人”标签，严禁堆砌临床术语），并在句末自然发问（如“你觉得准吗？”“你怎么看这一点？”）。
+5. 只输出严格 JSON：{"comparisons":[{"kind":"吻合|值得聊聊|新发现","dimension":"尽责性 高","title":"简短标题","description":"教练追问","target_clue_id":null}]}`,
       contents: [
         {
           role: 'user',
           parts: [
             {
               text: JSON.stringify(
-                { instrument, scores, activeClues: clueBriefs, stories: storyBriefs },
+                { instrument, ...scoreContext, activeClues: clueBriefs, stories: storyBriefs },
                 null,
                 2,
               ),
@@ -1056,7 +1163,18 @@ export async function respondAssessmentComparisonTool(
     let newDim: DimensionType = '性格';
     let statement = item.title.replace(/[（(][^）)]*[）)]/g, '').trim() || item.dimension;
 
-    if (/独处|恢复能量/.test(textForClassify)) {
+    const scale = assessment.scale_id ? getScaleById(assessment.scale_id) : null;
+    const matchedDimSpec = scale?.dimensions.find(
+      (d) => item.dimension.includes(d.name) || item.title.includes(d.name),
+    );
+
+    if (matchedDimSpec?.clueType && matchedDimSpec?.clueDimension) {
+      newType = matchedDimSpec.clueType;
+      newDim = matchedDimSpec.clueDimension;
+      if (statement === matchedDimSpec.name || statement.length <= 6) {
+        statement = `${matchedDimSpec.name}：${matchedDimSpec.highExp}`;
+      }
+    } else if (/独处|恢复能量/.test(textForClassify)) {
       newType = '能量来源';
       newDim = '能量';
       statement = '独处时更容易恢复能量';
@@ -1382,7 +1500,10 @@ export async function submitBuiltinAssessmentTool(
   const state = await getFullWorkspaceState(db, userId);
   const activeClues = state.clues.filter((c) => c.confidence.level !== '已归档');
   const comparisons = scale.countsAsEvidence
-    ? await buildAssessmentComparisons(scale.instrument, scores, activeClues, state.stories)
+    ? await buildAssessmentComparisons(scale.instrument, scores, activeClues, state.stories, {
+        scoringMode: scale.scoringMode,
+        topK: scale.topK,
+      })
     : [];
 
   const { data: updated, error: uErr } = await db

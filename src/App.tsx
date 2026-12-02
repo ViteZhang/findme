@@ -712,6 +712,7 @@ export function App() {
           {currentRoute.name === 'home' && (
             <HomeView
               state={workspaceState}
+              builtinScales={builtinScales}
               justCompletedGoal={justCompletedGoal}
               onDismissGoalBanner={() => setJustCompletedGoal(false)}
               isBusy={Boolean(busyLabel)}

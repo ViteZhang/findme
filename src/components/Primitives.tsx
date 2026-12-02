@@ -401,6 +401,16 @@ export function UploadAssessmentModal({
                     totalPages: 10,
                     countsAsEvidence: true,
                   },
+                  {
+                    id: 'via_strengths_72',
+                    instrument: 'VIA',
+                    title: 'VIA 性格优势（自研精编版）',
+                    subtitle: '72 道日常倾向题 · 12 页（每页 6 题）· 约 8–10 分钟',
+                    estimatedMinutes: '8–10 分钟',
+                    totalQuestions: 72,
+                    totalPages: 12,
+                    countsAsEvidence: true,
+                  },
                 ]
             ).map((scale) => {
               const draft = existingAssessments.find(

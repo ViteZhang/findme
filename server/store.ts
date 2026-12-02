@@ -207,7 +207,15 @@ export interface AssessmentRecord {
   file_name: string | null;
   raw_file_ref: string | null;
   raw_file_deleted_at: string | null;
-  scores: Array<{ dimension: string; score: number | string; explanation: string; level?: string }>;
+  scores: Array<{
+    dimension: string;
+    score: number | string;
+    explanation: string;
+    level?: string;
+    rank?: number;
+    group?: string;
+    rawMean?: number;
+  }>;
   comparisons: AssessmentComparisonItem[];
   skipped_items: string[];
   counts_as_evidence: boolean;

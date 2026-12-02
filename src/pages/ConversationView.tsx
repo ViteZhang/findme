@@ -831,7 +831,7 @@ function BuiltinAssessmentRunner({
             </div>
           )}
 
-          {/* 每页 5 题分组卡片 */}
+          {/* 每页分组题目卡片 */}
           <div className="inl" style={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div
               style={{
@@ -975,7 +975,7 @@ function BuiltinAssessmentRunner({
                   : safePage < totalPages - 1
                     ? '本页已完成'
                     : allAnswered
-                      ? '全部 50 题已完成'
+                      ? `全部 ${totalQuestions} 题已完成`
                       : `还差 ${totalQuestions - answeredTotal} 题未答`}
               </span>
 
@@ -1042,7 +1042,7 @@ function BuiltinAssessmentRunner({
           <span className="mono" style={{ display: 'block', marginBottom: 8 }}>
             分页快捷跳转（每页 {pageSize} 题）
           </span>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${totalPages === 12 ? 6 : 5}, minmax(0, 1fr))`, gap: 6 }}>
             {Array.from({ length: totalPages }).map((_, idx) => {
               const slice = scale.questions.slice(idx * pageSize, (idx + 1) * pageSize);
               const done = slice.every((q: any) => answers[q.id] !== undefined && answers[q.id] !== '');
@@ -1130,24 +1130,34 @@ function AssessmentInteractiveStream({
   const [upgradedBanner, setUpgradedBanner] = useState<any>(null);
   const [askDeleteFile, setAskDeleteFile] = useState(false);
   const [fileDisposedMsg, setFileDisposedMsg] = useState('');
+  const [showAllScores, setShowAllScores] = useState(false);
 
   if (!assessment) {
     return (
       <div className="home-wrap">
-        <div className="card" style={{ maxWidth: 540 }}>
+        <div className="card" style={{ maxWidth: 560 }}>
           <h3 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 500 }}>还没有测评记录</h3>
           <p className="c2" style={{ margin: '0 0 16px' }}>
-            可以在站内直接测一份大五人格（50 题，约 5–7 分钟），也可以上传大五、VIA、盖洛普或粘贴 MBTI 结果
+            可以在站内测大五人格（50 题，约 5–7 分钟）或 VIA 性格优势（72 题，约 8–10 分钟），也可以上传大五、VIA、盖洛普或粘贴 MBTI 结果
           </p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {onStartBuiltinAssessment && (
-              <button
-                type="button"
-                className="btn btn-p"
-                onClick={() => onStartBuiltinAssessment('big5_ipip50', false)}
-              >
-                站内测大五人格
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-p"
+                  onClick={() => onStartBuiltinAssessment('big5_ipip50', false)}
+                >
+                  站内测大五人格
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-p"
+                  onClick={() => onStartBuiltinAssessment('via_strengths_72', false)}
+                >
+                  站内测 VIA 优势
+                </button>
+              </>
             )}
             <button type="button" className="btn btn-s" onClick={onOpenUploadModal}>
               上传已有报告
@@ -1203,6 +1213,12 @@ function AssessmentInteractiveStream({
   const comparisons = assessment.comparisons || [];
   const firstPendingIdx = comparisons.findIndex((c: any) => c.status === 'pending');
   const allCompleted = comparisons.length > 0 && firstPendingIdx === -1;
+  const allScores: any[] = assessment.scores || [];
+  const isRankedTopK =
+    allScores.length > 8 || allScores.some((s: any) => typeof s.rank === 'number');
+  const topCount = activeScale?.topK || 5;
+  const visibleScores =
+    isRankedTopK && !showAllScores ? allScores.slice(0, topCount) : allScores;
 
   const handleAction = async (cmpId: string, act: string, text?: string) => {
     const res = await onRespondComparison(cmpId, act, text);
@@ -1290,8 +1306,8 @@ function AssessmentInteractiveStream({
                 <p>我先用大白话翻译一下你的测评结果</p>
               </div>
 
-              {/* 百分位刻度摘要卡 */}
-              <div className="inl" style={{ maxWidth: 600 }}>
+              {/* 百分位刻度 / Top K 摘要卡 */}
+              <div className="inl" style={{ maxWidth: 640 }}>
                 <div className="xcard">
                   <div
                     style={{
@@ -1302,27 +1318,44 @@ function AssessmentInteractiveStream({
                     }}
                   >
                     <b style={{ fontWeight: 500 }}>
-                      {assessment.instrument} · {assessment.scores?.length || 0} 个维度
+                      {isRankedTopK
+                        ? `${assessment.instrument} · ${
+                            showAllScores
+                              ? `全部 ${allScores.length} 项优势`
+                              : `核心 Top ${Math.min(topCount, allScores.length)}（共 ${allScores.length} 项）`
+                          }`
+                        : `${assessment.instrument} · ${allScores.length} 个维度`}
                     </b>
-                    <span className="mono">百分位 / 排名</span>
+                    <span className="mono">{isRankedTopK ? '优势排序' : '百分位 / 排名'}</span>
                   </div>
-                  {(assessment.scores || []).map((sc: any, i: number) => {
+                  {visibleScores.map((sc: any, i: number) => {
                     const num = typeof sc.score === 'number' ? sc.score : Number(sc.score);
                     const hasPct = !isNaN(num) && num >= 0 && num <= 100;
+                    const rankLabel = typeof sc.rank === 'number' ? `#${sc.rank}` : null;
                     return (
                       <div
-                        key={i}
+                        key={sc.dimension || i}
                         style={{
                           display: 'grid',
-                          gridTemplateColumns: hasPct ? '80px 1fr 112px 44px' : '110px 1fr auto',
+                          gridTemplateColumns: hasPct ? '112px 1fr 112px 44px' : '118px 1fr auto',
                           gap: 12,
                           alignItems: 'center',
                           padding: '10px 0',
                           borderBottom:
-                            i === assessment.scores.length - 1 ? '0' : '1px solid var(--page-line)',
+                            i === visibleScores.length - 1 ? '0' : '1px solid var(--page-line)',
                         }}
                       >
-                        <span style={{ fontWeight: 500 }}>{sc.dimension}</span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          <span style={{ fontWeight: 500 }}>
+                            {rankLabel ? `${rankLabel} ` : ''}
+                            {sc.dimension}
+                          </span>
+                          {sc.group && (
+                            <span className="mono" style={{ fontSize: 11, color: 'var(--page-ink-3)' }}>
+                              {sc.group}
+                            </span>
+                          )}
+                        </div>
                         <span className="c2" style={{ fontSize: 13 }}>{sc.explanation}</span>
                         {hasPct && (
                           <span
@@ -1361,6 +1394,33 @@ function AssessmentInteractiveStream({
                       </div>
                     );
                   })}
+                  {isRankedTopK && allScores.length > topCount && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                        paddingTop: 10,
+                        marginTop: 4,
+                        borderTop: '1px solid var(--page-line)',
+                      }}
+                    >
+                      <span className="mono" style={{ fontSize: 12, color: 'var(--page-ink-3)' }}>
+                        提示：排在后段不是短板，只是你平时较少优先调用的方式
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-t btn-sm"
+                        onClick={() => setShowAllScores((v) => !v)}
+                      >
+                        {showAllScores
+                          ? `收起，仅看前 ${topCount} 项`
+                          : `展开查看全部 ${allScores.length} 项`}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
